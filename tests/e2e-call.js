@@ -63,6 +63,18 @@ const viewAudioIn = (pg) => pg.evaluate(async () => {
   }
   ok((await tiles(host, 'htiles')).some(t => t.self && t.w > 0), 'host melihat kameranya sendiri');
 
+  // Kotak kamera di penonton 2 digeser dari kanan atas ke kiri bawah, posisinya tersimpan
+  const rect = () => v2.$eval('#vtiles', e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), b: Math.round(innerHeight - r.bottom), r: Math.round(innerWidth - r.right) }; });
+  const r0 = await rect();
+  ok(r0.r <= 12 && r0.t <= 12, 'kamera awalnya di kanan atas ' + JSON.stringify(r0));
+  const vp = await v2.evaluate(() => [innerWidth, innerHeight]);
+  await v2.mouse.move(vp[0] - r0.r - 20, r0.t + 20); await v2.mouse.down();
+  await v2.mouse.move(100, vp[1] - 50, { steps: 10 }); await v2.mouse.move(-500, vp[1] + 500, { steps: 5 }); await v2.mouse.up();
+  const r1 = await rect();
+  const barH = await v2.$eval('#bar', e => e.offsetHeight);
+  ok(r1.l <= 12 && Math.abs(r1.b - barH) <= 2, `kamera pindah ke kiri bawah, berhenti di atas bar (${barH}px) ` + JSON.stringify(r1));
+  ok(await v2.evaluate(() => localStorage.getItem('tp')) === '{"x":0,"y":1}', 'posisi tersimpan: ' + await v2.evaluate(() => localStorage.getItem('tp')));
+
   // Penonton 1 mematikan kamera, mic tetap
   await v1.click('#vcam'); await sleep(3000);
   t2 = await tiles(v2, 'vtiles');

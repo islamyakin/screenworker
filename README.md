@@ -30,6 +30,7 @@ Host dan penonton bisa menyalakan mic dan kamera seperti di Google Meet, lewat t
 
 - Kamera dan mic penonton dikirim ke host, lalu host meneruskannya ke penonton lain. Artinya upload host bertambah sekitar 180 kbps per penonton untuk tiap orang yang kameranya nyala.
 - Menyalakan mic otomatis menyalakan suara orang lain juga.
+- Di layar penonton, kotak kamera bisa digeser ke mana saja dengan jari atau mouse. Posisinya diingat.
 - Pakai earphone, terutama host, supaya suara video yang dibagikan tidak ikut masuk ke mic.
 - Tab penonton yang disembunyikan tetap menerima suara obrolan, hanya videonya yang dijeda.
 

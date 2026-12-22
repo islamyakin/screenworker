@@ -64,7 +64,7 @@ label.row>input{margin-top:2px}
 .tile.nocam{width:auto;height:26px;aspect-ratio:auto;background:var(--tint)}
 .tile.nocam video{position:absolute;width:1px;height:1px;opacity:0} /* tetap diputar supaya suaranya terdengar */
 .tile.nocam span{position:static;display:block;background:none;color:var(--fg);line-height:26px;padding:0 10px}
-#vtiles{position:absolute;top:10px;right:10px;flex-direction:column;flex-wrap:nowrap;align-items:flex-end;max-height:calc(100% - 70px);overflow:auto}
+#vtiles{position:absolute;top:10px;left:10px;flex-direction:column;flex-wrap:nowrap;align-items:flex-end;max-height:calc(100% - 70px);overflow:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #vtiles .tile:not(.nocam){width:min(28vw,160px)}
 </style>
 </head>
@@ -622,6 +622,7 @@ function renderViewTiles() {
   const track = (mid) => { const t = vpc && vpc.getTransceivers().find((x) => x.mid === mid); return t ? t.receiver.track : null; };
   const list = vwho.map((w) => ({ key: w.key, label: w.label, a: w.mic ? track(w.a) : null, v: w.cam ? track(w.v) : null }));
   renderTiles($('vtiles'), [...selfTile(), ...list]);
+  placeTiles();
   if (!soundOn && list.some((w) => w.a)) $('unmute').hidden = false;
 }
 
@@ -762,6 +763,36 @@ document.addEventListener('visibilitychange', () => {
     send({ t: 'signal', to: 'host', data: { pause } });
   }
 });
+
+// Kamera peserta di layar penonton bisa digeser. Posisi disimpan sebagai pecahan 0..1
+// dari ruang kosong, jadi tetap pas saat HP diputar atau jumlah kamera berubah.
+let tilePos = (() => { try { return JSON.parse(store.get('tp', '')) || { x: 1, y: 0 }; } catch { return { x: 1, y: 0 }; } })();
+// Tinggi ruang geser, berhenti di atas bar bawah supaya tombolnya tidak tertutup
+const freeH = (box, M) => $('view').clientHeight - box.offsetHeight - M - $('bar').offsetHeight;
+function placeTiles() {
+  const box = $('vtiles'), M = 10;
+  const w = Math.max(0, $('view').clientWidth - box.offsetWidth - 2 * M), h = Math.max(0, freeH(box, M));
+  box.style.left = M + tilePos.x * w + 'px'; box.style.top = M + tilePos.y * h + 'px';
+}
+(() => {
+  const box = $('vtiles');
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX - box.offsetLeft, y: e.clientY - box.offsetTop };
+    box.setPointerCapture(e.pointerId); box.style.cursor = 'grabbing';
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const M = 10, w = $('view').clientWidth - box.offsetWidth - 2 * M, h = freeH(box, M);
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+    tilePos = { x: w > 0 ? clamp((e.clientX - drag.x - M) / w) : 0, y: h > 0 ? clamp((e.clientY - drag.y - M) / h) : 0 };
+    placeTiles();
+  });
+  const end = () => { if (!drag) return; drag = null; box.style.cursor = ''; store.set('tp', JSON.stringify(tilePos)); };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  addEventListener('resize', placeTiles);
+})();
 
 // Statistik penonton
 setInterval(async () => {

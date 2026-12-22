@@ -78,6 +78,7 @@ Isi `data` di signal
 - `applyParams` membedakan sender layar (`vtrack`/`atrack`, preset) dan slot (kamera 150 kbps, mic 32 kbps). Saat tab penonton tersembunyi, slot audio tetap aktif supaya obrolan tetap terdengar.
 - `jitterBufferTarget` 600 ms dan statistik resolusi di bar hanya untuk transceiver layar (`vscr`), jadi obrolan tidak ikut tertunda.
 - Mic memakai echoCancellation/noiseSuppression/autoGainControl (beda dengan audio tab yang mentah). AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
+- Kotak kamera penonton (`#vtiles`) digeser sebagai satu grup lewat pointer events. Posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong (bukan piksel), jadi tetap pas saat HP diputar atau jumlah kamera berubah. Batas bawahnya di atas `#bar` supaya tombol tidak tertutup
 - `maxPayload` signaling dinaikkan ke 256 KB, karena offer membesar sekitar 4 KB per slot kamera.
 - ponytail: upload host = layar × N + (kamera+mic) × sumber × N. Kalau terasa berat, pindah ke SFU (lihat ide lanjutan).
 
