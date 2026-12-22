@@ -11,7 +11,7 @@ function withSecurityHeaders(res) {
 export default {
   async fetch(req, env) {
     const { pathname, searchParams } = new URL(req.url);
-    if (pathname === '/') return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL(searchParams.has('r') ? '/view' : '/', req.url), req)));
+    if (pathname === '/') return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL(searchParams.has('d') ? '/duet' : searchParams.has('r') ? '/view' : '/', req.url), req)));
     if (pathname === '/ws') {
       if (req.headers.get('upgrade') !== 'websocket') return new Response('butuh websocket', { status: 426 });
       return env.SIGNAL.get(env.SIGNAL.idFromName('global')).fetch(req);

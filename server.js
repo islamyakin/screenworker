@@ -68,7 +68,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, '');
   if (files.has(pathname)) return sendFile(req, res, files.get(pathname));
   if (pathname !== '/' && pathname !== '/index.html') return sendText(res, 404, 'not found');
-  sendFile(req, res, searchParams.has('r') ? pages.view : pages.host);
+  sendFile(req, res, searchParams.has('d') ? pages.duet : searchParams.has('r') ? pages.view : pages.host);
 });
 
 const rooms = createRooms({
@@ -93,9 +93,10 @@ const heartbeat = setInterval(() => {
   }
 }, HEARTBEAT_MS);
 
-build().then(({ host, view }) => {
+build().then(({ host, view, duet }) => {
   pages.host = prepare(host, TYPES['.html']);
   pages.view = prepare(view, TYPES['.html']);
+  pages.duet = prepare(duet, TYPES['.html']);
   for (const f of FILES) files.set('/' + f, prepare(fs.readFileSync(path.join(SRC, f)), TYPES[path.extname(f)]));
   server.listen(PORT, () => console.log(`Kino jalan di http://localhost:${PORT}`));
 });

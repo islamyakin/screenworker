@@ -396,6 +396,9 @@ if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
 $('startBtn').onclick = startShare;
 $('joinForm').onsubmit = (e) => {
   e.preventDefault();
+  let duet = null;
+  try { duet = new URL($('code').value.trim()).searchParams.get('d'); } catch {}
+  if (duet && ROOM_RE.test(duet)) return void (location.href = '/?d=' + duet);
   const code = parseRoom($('code').value);
   const bad = !ROOM_RE.test(code);
   $('homeErr').textContent = 'Invalid code.';
@@ -406,6 +409,7 @@ $('q1').onchange = () => setQuality($('q1').value);
 $('c1').value = content;
 $('c1').onchange = () => setContent($('c1').value);
 $('stopBtn').onclick = stopShare;
+$('duetBtn').onclick = () => { location.href = '/?d=' + newRoomId(); };
 async function copyLink(btn, label) {
   try { await navigator.clipboard.writeText($('link').value); }
   catch { $('link').select(); document.execCommand('copy'); }

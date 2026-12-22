@@ -6,7 +6,8 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', (e) => {
   if (e.request.mode !== 'navigate') return;
-  const key = new URL(e.request.url).searchParams.has('r') ? '/view' : '/';
+  const q = new URL(e.request.url).searchParams;
+  const key = q.has('d') ? '/duet' : q.has('r') ? '/view' : '/';
   e.respondWith(
     fetch(e.request)
       .then((res) => {

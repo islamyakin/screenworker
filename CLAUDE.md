@@ -22,9 +22,10 @@ src/style.css        tampilan bersama
 src/common.js        konstanta, util, signaling, mic/kamera, grafik lag (dipakai dua halaman)
 src/host.js          logika pengirim
 src/view.js          logika penonton
+src/duet.html, src/duet.js  halaman Duet (dua kamera dalam satu bingkai, khusus berdua)
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera, quality = kualitas per penonton + grafik lag, pwa = service worker + bisa di-install + offline)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera, quality = kualitas per penonton + grafik lag, pwa = service worker + bisa di-install + offline, duet = Duet berdua)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -43,7 +44,7 @@ npm run deploy                  # deploy ke Cloudflare (butuh wrangler login)
 
 Logika signaling dan ICE ada di satu tempat, `signaling.js` (CommonJS, dibundel wrangler untuk Workers, butuh WebCrypto global jadi Node 20+). `server.js` dan `worker.js` cuma pembungkus. Tes e2e bisa diarahkan ke salah satunya lewat `BASE_URL`. `server.js` membangun dan mengompres halaman sekali saat start, jadi restart server setelah mengubah `src/` sebelum menjalankan tes.
 
-Frontend dipecah per peran. `common.js` tidak memanggil kode host/penonton langsung, tiap halaman mendaftarkan handler-nya ke objek `page` (`onMessage`, `onReconnecting`, `onMediaChange`). `/` tanpa `?r` dapat halaman pengirim, `/?r=kode` dapat halaman penonton. Di Workers pemilihan ini dikerjakan `worker.js` (`run_worker_first = ["/"]`, lalu `env.ASSETS.fetch`), di Node oleh `server.js`. Link lama `/?r=` tetap jalan tanpa redirect.
+Frontend dipecah per peran. `common.js` tidak memanggil kode host/penonton langsung, tiap halaman mendaftarkan handler-nya ke objek `page` (`onMessage`, `onReconnecting`, `onMediaChange`). `/` tanpa `?r` dapat halaman pengirim, `/?r=kode` dapat halaman penonton, `/?d=kode` dapat halaman Duet. `page.cam` mengatur constraint kamera (Duet memakai 640×480). Di Workers pemilihan ini dikerjakan `worker.js` (`run_worker_first = ["/"]`, lalu `env.ASSETS.fetch`), di Node oleh `server.js`. Link lama `/?r=` tetap jalan tanpa redirect.
 
 Repo GitHub ada di `islamyakin/screenworker` (branch `main`).
 
@@ -107,6 +108,17 @@ Isi `data` di signal
 - Histogram 60 batang (2 menit), tinggi = kbps diterima, warna = sisi yang lag. Tampil di panel penonton dan per penonton di halaman host.
 
 Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB. Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi.
+
+### Duet
+
+- Halaman `/?d=kode` untuk dua orang saja. Dua kamera berdampingan dalam satu bingkai (bertumpuk di HP tegak), di atas latar yang dipilih salah satu dari mereka. Tanpa berbagi layar, jadi bisa dibuka dari HP.
+- Simetris, keduanya cukup membuka link yang sama. Ruang signaling diberi awalan `d-` supaya tidak tercampur dengan ruang berbagi layar. Siapa pun yang datang duluan mencoba `host` dengan key acak per ruang di localStorage `dk:kode`. Kalau ditolak (`in use`), dia `join`.
+- Pemegang ruang mengirim `end` saat Leave atau `pagehide`, jadi refresh atau keluar membuat pasangannya mengambil alih ruang, dan yang kembali masuk sebagai penonton.
+- Penonton mengirim `{hello: key}` saat `joined`/`host-here`. Host hanya menelepon `hello` dengan key pasangan yang sama, atau siapa pun kalau koneksi belum hidup. Orang ketiga dapat `{full:true}`. Ini supaya pasangan yang WebSocket-nya putus (id baru, server belum tahu id lama sudah mati) tidak dikira orang ketiga.
+- Satu `RTCPeerConnection` dengan transceiver audio + video `sendrecv`. Mic/kamera diganti lewat `replaceTrack`, status dikirim lewat `{me:{cam, mic}}`. Video dibatasi 600 kbps, mic 48 kbps.
+- Latar disinkronkan lewat `{bg}`, berisi id preset (`BGS`) atau foto unggahan yang dikecilkan ke JPEG data URL di bawah 200 KB (batas `maxPayload` signaling 256 KB). Nilai dari pasangan divalidasi (`validBg`, hanya preset atau `data:image/...;base64`) sebelum dipasang di CSS. Pilihan terakhir disimpan di localStorage `dbg`. Saat tersambung, latar pemegang ruang yang dipakai.
+- Kamera pemegang ruang selalu di kiri (`order`), jadi kedua layar menampilkan bingkai yang sama.
+- Layar penuh, bar yang hilang sendiri, dan panel latar (`#dpick`, kelas `info`) memakai `initRoom` yang sama dengan halaman lain.
 
 ### PWA
 

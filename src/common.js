@@ -51,7 +51,7 @@ const isActivePair = (r) => r.type === 'candidate-pair' && r.nominated && r.stat
 const childByKey = (box, key) => [...box.children].find((e) => e.dataset.k === key);
 const transceiverByMid = (pc, mid) => (pc ? pc.getTransceivers().find((t) => t.mid === mid) : undefined);
 
-const page = { onMessage() {}, onReconnecting() {}, onMediaChange() {} };
+const page = { onMessage() {}, onReconnecting() {}, onMediaChange() {}, cam: CAM_CONSTRAINTS };
 
 let ws = null, wsRetry = 0, active = false, role = null, room = null;
 let msgQ = Promise.resolve();
@@ -89,7 +89,7 @@ async function toggleMedia(kind) {
   let track = null;
   if (cur) cur.stop();
   else {
-    try { track = (await navigator.mediaDevices.getUserMedia(isMic ? MIC_CONSTRAINTS : CAM_CONSTRAINTS)).getTracks()[0]; }
+    try { track = (await navigator.mediaDevices.getUserMedia(isMic ? MIC_CONSTRAINTS : page.cam)).getTracks()[0]; }
     catch { alert(`Can't use the ${isMic ? 'mic' : 'camera'}. Check the ${isMic ? 'mic' : 'camera'} permission in your browser.`); return; }
     if (isMic) unmuteAll();
   }
