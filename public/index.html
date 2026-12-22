@@ -139,7 +139,7 @@ label.row>input{margin-top:2px}
       <b>Kualitas</b>
       <select id="vq" aria-label="Kualitas yang kamu terima">
         <option value="auto">Otomatis (turun sendiri kalau lag)</option>
-        <option value="hemat">Hemat</option><option value="normal">Normal</option><option value="jernih">Jernih</option>
+        <option value="hemat">Hemat</option><option value="normal">Normal</option><option value="jernih">Jernih</option><option value="mulus">Mulus (sampai 60 fps)</option>
       </select>
     </div>
     <canvas class="hist" id="vhist"></canvas>
@@ -170,20 +170,23 @@ const PRESETS = {
     hemat:  { label: 'Hemat · ~150 kbps', bitrate: 150e3, fps: 5,  maxH: 720 },
     normal: { label: 'Normal · ~400 kbps', bitrate: 400e3, fps: 10, maxH: 1080 },
     jernih: { label: 'Jernih · ~1 Mbps',  bitrate: 1e6,   fps: 15, maxH: 1080 },
+    mulus:  { label: 'Mulus · 30 fps · ~1,5 Mbps', bitrate: 1.5e6, fps: 30, maxH: 1080 }, // scroll dan animasi halus
   },
   motion: {
     hemat:  { label: 'Hemat · 480p · ~500 kbps',  bitrate: 500e3, fps: 24, maxH: 480 },
     normal: { label: 'Normal · 720p · ~1,2 Mbps', bitrate: 1.2e6, fps: 30, maxH: 720 },
     jernih: { label: 'Jernih · 1080p · ~2,5 Mbps', bitrate: 2.5e6, fps: 30, maxH: 1080 },
+    mulus:  { label: 'Mulus · 1080p60 · ~4 Mbps',  bitrate: 4e6,   fps: 60, maxH: 1080 }, // kalau jaringan dan CPU kuat
   },
 };
-const TIERS = ['hemat', 'normal', 'jernih']; // dari yang paling hemat
-const TIER_LABEL = { hemat: 'Hemat', normal: 'Normal', jernih: 'Jernih' };
+const TIERS = ['hemat', 'normal', 'jernih', 'mulus']; // dari yang paling hemat
+const TIER_LABEL = { hemat: 'Hemat', normal: 'Normal', jernih: 'Jernih', mulus: 'Mulus' };
 const AUDIO_BPS = { text: 32000, motion: 64000 }; // audio tab yang dibagikan
 const CAM_BPS = 150e3, MIC_BPS = 32000;           // kamera/mic peserta
 const MIC_CONSTRAINTS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
 const CAM_CONSTRAINTS = { video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { max: 15 }, facingMode: 'user' } };
 
+const START_KBPS_MAX = 1500; // bitrate awal paling tinggi, supaya jaringan lemah tidak langsung kebanjiran
 const STAT_MS = 2000; // jarak antar sampel statistik
 const HIST_N = 60;    // panjang histogram, 60 sampel = 2 menit terakhir
 const LAG = {
@@ -318,6 +321,7 @@ const selfTile = () => (myCam ? [{ key: 'me', label: 'Kamu', v: myCam, self: tru
 // bandwidth, upload host yang kurang. Kalau cuma penonton ini, jaringan penonton yang lemah.
 function classify(v, h) {
   const slow = 0.8 * 1000 / ((h && h.tfps) || 30); // 80% jatah waktu satu frame
+  if (v.stall) return { st: 'terima', why: 'Lag di penerima: video macet di perangkat ini, dipulihkan otomatis' };
   if (h && (h.lim === 'cpu' || h.enc > slow)) return { st: 'kirim', why: 'Lag di pengirim: laptop host kewalahan meng-encode video' };
   if (v.dec > slow) return { st: 'terima', why: 'Lag di penerima: perangkat penonton lambat men-decode video' };
   if (v.loss > 3 || v.jit > 60 || v.frz) {
@@ -600,9 +604,10 @@ async function onAnswer(p, sdp) {
 }
 
 // WebRTC mulai dari ~300 kbps lalu naik pelan, jadi ~10 detik pertama gambarnya kecil (180p).
-// x-google-start-bitrate (Chrome/Edge) membuat encoder langsung mulai dekat batas preset.
+// x-google-start-bitrate (Chrome/Edge) membuat encoder langsung mulai dekat batas preset,
+// paling tinggi START_KBPS_MAX. Sisanya dinaikkan sendiri oleh congestion control kalau jaringan kuat.
 function withStartBitrate(sdp, p) {
-  const kbps = Math.round(presetFor(p).bitrate * 0.8 / 1000);
+  const kbps = Math.min(START_KBPS_MAX, Math.round(presetFor(p).bitrate * 0.8 / 1000));
   return sdp.split('\r\nm=').map((sec) => (sec.startsWith('video')
     ? sec.replace(/a=fmtp:(\d+) (?!apt=)([^\r\n]+)/g, `a=fmtp:$1 $2;x-google-start-bitrate=${kbps}`)
     : sec)).join('\r\nm=');
@@ -721,7 +726,7 @@ async function startShare() {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       // displaySurface 'browser' = pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge)
-      video: { frameRate: { max: 30 }, height: { max: 1080 }, ...(content === 'motion' ? { displaySurface: 'browser' } : {}) },
+      video: { frameRate: { max: 60 }, height: { max: 1080 }, ...(content === 'motion' ? { displaySurface: 'browser' } : {}) },
       // Suara diambil mentah dari tab, tanpa peredam gema/derau/penguat otomatis yang bikin musik pelan atau putus-putus
       audio: $('aud').checked && { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
       selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include',
@@ -885,11 +890,16 @@ const hwDecoders = (async () => {
   return hw;
 })();
 
+// Codec yang pernah macet di perangkat ini. Decoder hardware sebagian HP Android beku saat resolusi
+// video berubah, gambarnya diam sampai halaman di-refresh. Codec itu ditaruh paling belakang.
+// ponytail: disimpan selamanya; beri kedaluwarsa kalau ternyata codec itu pulih setelah update browser.
+const badCodecs = new Set((() => { try { return JSON.parse(store.get('badc', '[]')); } catch { return []; } })());
+
 async function preferHwDecode(pc) {
   try {
     const hw = await hwDecoders;
-    if (!hw.size) return; // tidak tahu, ikuti urutan host
-    const rank = (c) => (hw.has(c.mimeType) ? 0 : 10) + (DEC_ORDER.indexOf(c.mimeType) + 1 || 9);
+    if (!hw.size && !badCodecs.size) return; // tidak tahu, ikuti urutan host
+    const rank = (c) => (badCodecs.has(c.mimeType) ? 100 : 0) + (hw.has(c.mimeType) ? 0 : 10) + (DEC_ORDER.indexOf(c.mimeType) + 1 || 9);
     const codecs = [...RTCRtpReceiver.getCapabilities('video').codecs].sort((a, b) => rank(a) - rank(b));
     for (const tr of pc.getTransceivers()) {
       if (tr.receiver.track.kind === 'video' && tr.setCodecPreferences) tr.setCodecPreferences(codecs);
@@ -955,13 +965,17 @@ function setViewerQuality(q) {
   sendMe();
 }
 
-// Mode otomatis: 2 sampel lag berturut-turut (4 detik) = turun satu tingkat, supaya video tidak macet.
-// 15 sampel lancar (30 detik) = naik lagi satu tingkat.
+// Mode otomatis mengikuti jaringan penonton, sampai Mulus (60 fps) kalau host mengizinkan:
+// - 2 sampel lag berturut-turut (4 detik) = turun satu tingkat, supaya video tidak macet
+// - 5 sampel lancar (10 detik) dan perkiraan bandwidth host ke kita (bwe) muat untuk tingkat berikutnya = naik
+// - 15 sampel lancar (30 detik) = naik juga, untuk browser yang tidak memberi perkiraan bandwidth
 function autoQuality(x, hs) {
   if (vq !== 'auto') return;
   if (x.st === 'ok') {
-    bad = 0;
-    if (++good >= 15 && autoTier < TIERS.length - 1) { good = 0; autoTier++; sendMe(); }
+    bad = 0; good++;
+    const next = autoTier < TIERS.length - 1 && PRESETS[vmode][TIERS[autoTier + 1]];
+    const roomy = next && hs && hs.bwe * 1000 > 1.2 * next.bitrate;
+    if (next && (good >= 15 || (good >= 5 && roomy))) { good = 0; autoTier++; sendMe(); }
     return;
   }
   good = 0;
@@ -986,11 +1000,37 @@ function readInbound(st) {
   return { bytes, video, rtt, codec: video ? (codecs[video.codecId] || '').replace('video/', '') : '' };
 }
 
+// ---------- Video macet di penonton ----------
+// 'decode' = data video masuk tapi tidak ada frame yang ter-decode (decoder macet).
+// 'render' = frame ter-decode tapi tidak ada yang tampil (pemutar macet). shown null = browser tidak menghitung.
+function stallKind(dBytes, dDecoded, dShown, loss) {
+  if (dBytes > 20000 && dDecoded === 0 && loss < 3) return 'decode'; // > 80 kbps tanpa gambar, bukan karena paket hilang
+  if (dShown === 0 && dDecoded >= 5) return 'render';
+  return null;
+}
+let stallN = 0; // sampel macet berturut-turut
+
+// Dua sampel macet (4 detik) = pulihkan sendiri, supaya penonton tidak perlu refresh
+function recoverStall(kind, codec) {
+  stallN = 0;
+  if (kind === 'render') { // pasang ulang video ke pemutar
+    const el = $('remote'), s = el.srcObject;
+    el.srcObject = null; el.srcObject = s;
+    el.play().catch(() => {});
+    return;
+  }
+  if (codec) { badCodecs.add('video/' + codec); store.set('badc', JSON.stringify([...badCodecs])); }
+  setMsg('Video macet, menyambung ulang dengan codec lain…');
+  lastAgain = 0;
+  askAgain(); // host membuat koneksi baru, penonton memilih codec lain lewat preferHwDecode
+}
+
 async function viewerStats() {
   if (!isLive(vpc)) return;
   const now = performance.now(), { bytes, video: cur, rtt, codec } = readInbound(await vpc.getStats());
+  const el = $('remote'), q = el.getVideoPlaybackQuality ? el.getVideoPlaybackQuality() : null;
   const prev = vprev && vprev.pc === vpc ? vprev : null;
-  vprev = { pc: vpc, bytes, t: now, video: cur };
+  vprev = { pc: vpc, bytes, t: now, video: cur, shown: q ? q.totalVideoFrames : null };
   // Selisih dari sampel sebelumnya: paket hilang, waktu decode per frame, video macet (freeze)
   const d = (k) => (cur && prev && prev.video ? (cur[k] || 0) - (prev.video[k] || 0) : 0);
   const lost = Math.max(0, d('packetsLost')), got = d('packetsReceived');
@@ -1004,6 +1044,11 @@ async function viewerStats() {
     frz: vmode === 'motion' && d('freezeCount') > 0, // di mode dokumen gambar diam itu normal, bukan macet
     rtt: Math.round(rtt),
   };
+  // Hitungan frame tampil hanya dipercaya kalau browser pernah menghitungnya (> 0)
+  const dShown = prev && prev.shown > 0 && vprev.shown != null ? vprev.shown - prev.shown : null;
+  const stall = document.hidden ? null : stallKind(d('bytesReceived'), d('framesDecoded'), dShown, x.loss);
+  stallN = stall ? stallN + 1 : 0;
+  x.stall = !!stall;
   const hs = vhs && Date.now() - vhs.at < 3 * STAT_MS ? vhs : null; // data host yang masih segar
   Object.assign(x, classify(x, hs));
   autoQuality(x, hs);
@@ -1011,6 +1056,7 @@ async function viewerStats() {
   pushHist(vhist, x);
   if (vdc && vdc.readyState === 'open') vdc.send(JSON.stringify(x));
   showViewerStats(x, hs, cur, codec);
+  if (stallN >= 2) recoverStall(stall, codec);
 }
 
 function showViewerStats(x, hs, video, codec) {

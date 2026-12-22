@@ -37,7 +37,9 @@ Host dan penonton bisa menyalakan mic dan kamera seperti di Google Meet, lewat t
 ## Kualitas dan grafik lag
 
 - Host memilih kualitas untuk semua penonton. Tiap penonton juga bisa memilih sendiri lewat panel yang muncul saat angka statistik di bar bawah diketuk. Yang dikirim ke penonton itu adalah yang lebih rendah di antara keduanya.
-- Pilihan **Otomatis** (bawaan) menurunkan kualitas satu tingkat kalau video tersendat 4 detik, lalu naik lagi setelah 30 detik lancar. Tujuannya supaya video tidak macet di sinyal jelek.
+- Ada tingkat **Mulus**: video 1080p sampai 60 fps (sekitar 4 Mbps), dokumen 30 fps. Butuh jaringan dan laptop host yang kuat.
+- Pilihan **Otomatis** (bawaan) mengikuti jaringan tiap penonton. Kualitas turun satu tingkat kalau video tersendat 4 detik, dan naik lagi setelah 10 detik lancar kalau bandwidth-nya cukup (atau 30 detik). Kalau host memilih Mulus, penonton yang jaringannya kuat bisa dapat 60 fps, yang lemah otomatis lebih rendah.
+- Kalau video di HP penonton macet (gambar diam), halaman memulihkannya sendiri dalam beberapa detik, termasuk pindah ke codec lain kalau decoder HP-nya bermasalah. Tidak perlu refresh.
 - Grafik batang 2 menit terakhir menunjukkan kbps yang diterima. Warnanya menunjukkan di mana lag-nya: hijau lancar, oranye di pengirim (CPU laptop host atau upload host tidak cukup), merah di penerima (HP lambat men-decode atau jaringan penonton lemah), abu-abu kalau jaringan tersendat tapi sisinya belum bisa dipastikan (misalnya cuma 1 penonton).
 - Host melihat grafik yang sama untuk tiap penonton di halaman berbagi.
 

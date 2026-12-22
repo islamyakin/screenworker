@@ -87,7 +87,8 @@ Isi `data` di signal
 
 - Host membuat DataChannel `st` di tiap koneksi (sebelum offer). Lewat situ host mengirim statistik pengirim tiap 2 detik `{lim, efps, enc, bwe, crowd, n, q, tfps}`, dan penonton mengirim balik sampelnya `{kbps, fps, loss, jit, dec, frz, rtt, st, why, auto}`. Tidak lewat server signaling.
 - Kualitas yang dikirim ke penonton = yang lebih rendah antara pilihan host (`#q1`) dan pilihan penonton (`me.q`), lihat `tierOf`/`presetFor`.
-- Penonton bisa memilih Otomatis/Hemat/Normal/Jernih (panel muncul saat statistik di bar bawah diketuk). Otomatis: 2 sampel lag berturut-turut (4 detik) turun satu tingkat supaya video tidak macet, 15 sampel lancar (30 detik) naik lagi.
+- Penonton bisa memilih Otomatis/Hemat/Normal/Jernih/Mulus (panel muncul saat statistik di bar bawah diketuk). Otomatis mulai dari batas host, lalu: 2 sampel lag berturut-turut (4 detik) turun satu tingkat supaya video tidak macet; 5 sampel lancar (10 detik) naik kalau `bwe` host ke penonton itu > 1,2× bitrate tingkat berikutnya; 15 sampel lancar (30 detik) naik juga untuk browser tanpa `bwe`. Host CPU penuh di 60 fps terhitung lag di pengirim, jadi otomatis ikut turun.
+- Watchdog video macet (`stallKind`). Dilaporkan pemilik: penonton HP Android Chrome melihat gambar diam sampai refresh beberapa kali, tidak bisa direproduksi di desktop (normal, TURN UDP, TURN TCP semua jalan 2–5 detik). Dugaan kuat decoder hardware Android beku saat resolusi berubah. Deteksi per sampel: data video > 80 kbps masuk tapi `framesDecoded` tidak bertambah dan loss < 3% = decoder macet; frame ter-decode tapi `getVideoPlaybackQuality().totalVideoFrames` tidak bertambah = pemutar macet (hanya kalau browser pernah menghitungnya). 2 sampel berturut-turut: decoder macet = codec ditandai di localStorage `badc` lalu `again` (koneksi baru, `preferHwDecode` menaruh codec itu paling belakang); pemutar macet = `srcObject` dipasang ulang. Tidak berlaku saat tab tersembunyi
 - `classify` menentukan sisi yang lag. CPU/encode host lambat (`qualityLimitationReason` cpu atau encode > 80% jatah frame) = pengirim. Decode lambat = penerima. Masalah jaringan (loss > 3%, jitter > 60 ms, freeze di mode video) dibandingkan antar penonton: kalau ≥ 50% penonton terbatas bandwidth berarti upload host, kalau cuma satu berarti jaringan penonton itu. Dengan 1 penonton sisi jaringan tidak bisa dipastikan (abu-abu).
 - Freeze hanya dihitung di mode video, karena di mode dokumen gambar diam itu normal dan `freezeCount` bisa salah tanda.
 - Histogram 60 batang (2 menit), tinggi = kbps diterima, warna = sisi yang lag. Tampil di panel penonton dan per penonton di halaman host.
@@ -96,12 +97,12 @@ Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di kli
 
 ## Preset kualitas
 
-Dua mode isi, masing-masing tiga preset (lihat `PRESETS` di `index.html`).
+Dua mode isi, masing-masing empat preset (lihat `PRESETS` di `index.html`).
 
 | Mode | Preset | Tinggi maks | fps | Bitrate video |
 |---|---|---|---|---|
-| Dokumen/slide (`text`) | hemat / normal / jernih | 720 / 1080 / 1080 | 5 / 10 / 15 | 150k / 400k / 1M |
-| Video/gerak (`motion`) | hemat / normal / jernih | 480 / 720 / 1080 | 24 / 30 / 30 | 500k / 1,2M / 2,5M |
+| Dokumen/slide (`text`) | hemat / normal / jernih / mulus | 720 / 1080 / 1080 / 1080 | 5 / 10 / 15 / 30 | 150k / 400k / 1M / 1,5M |
+| Video/gerak (`motion`) | hemat / normal / jernih / mulus | 480 / 720 / 1080 / 1080 | 24 / 30 / 30 / 60 | 500k / 1,2M / 2,5M / 4M |
 
 Audio Opus dibatasi 32 kbps di mode text dan 64 kbps di mode motion.
 
@@ -112,11 +113,11 @@ Cara preset diterapkan
 - `degradationPreference` `maintain-resolution` (text) atau `maintain-framerate` (motion). Kalau browser menolak, `setParameters` diulang tanpa properti itu
 - Prioritas codec lewat `setCodecPreferences` dengan urutan AV1, VP9, VP8, H264. AV1 paling hemat bandwidth tapi paling berat di CPU, dan pemiliknya memilih HD + hemat bandwidth di atas CPU
 - Penonton menanyakan `navigator.mediaCapabilities.decodingInfo({type:'webrtc'})` codec mana yang `powerEfficient` (decoder hardware), lalu `setCodecPreferences` di transceiver-nya sebelum `createAnswer`. Host mengirim dengan codec pertama di answer. Alasannya, HP tanpa decoder AV1 hardware membuat delay parah dan suara ikut tertahan (dilaporkan pemilik). Kalau tidak ada info, urutan host yang dipakai
-- Host menambahkan `x-google-start-bitrate` (80% bitrate preset) ke `a=fmtp` video di answer penonton sebelum `setRemoteDescription`, lalu memanggil `applyParams` lagi. Tanpa ini WebRTC mulai dari ~300 kbps dan gambar 180p selama ~10 detik pertama. Kalau browser menolak SDP itu, answer asli dipakai
+- Host menambahkan `x-google-start-bitrate` (80% bitrate preset, paling tinggi 1.500 kbps supaya jaringan lemah tidak kebanjiran di awal) ke `a=fmtp` video di answer penonton sebelum `setRemoteDescription`, lalu memanggil `applyParams` lagi. Tanpa ini WebRTC mulai dari ~300 kbps dan gambar 180p selama ~10 detik pertama. Kalau browser menolak SDP itu, answer asli dipakai
 - Audio diminta dengan `echoCancellation`, `noiseSuppression`, `autoGainControl` dimatikan dan `channelCount: 2`, jadi suara tab diambil mentah dari sumbernya. Audio tab Chrome diambil sebelum volume sistem, jadi volume laptop yang kecil (atau di-mute) tidak memengaruhi yang didengar penonton. Yang berpengaruh cuma slider volume pemutar di tab itu sendiri
 - Diuji dan dibuang: Opus stereo lewat munging `stereo=1` di SDP. Host memang mengirim stereo, tapi Chrome penonton membuang `stereo=1` dari localDescription dan decoder tetap mono (diukur L/R sama persis). Jadi audio sampai ke penonton dalam mono
 - Diuji dan dibuang: `degradationPreference: 'balanced'` di mode motion malah tertahan di 180–240p 10 fps
-- Capture diminta `frameRate max 30, height max 1080`. Di mode motion ditambah `displaySurface:'browser'` supaya pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge), dan checkbox audio otomatis tercentang
+- Capture diminta `frameRate max 60, height max 1080`, lalu diturunkan `applyConstraints` sesuai preset host. Di mode motion ditambah `displaySurface:'browser'` supaya pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge), dan checkbox audio otomatis tercentang
 - Di sisi penonton mode motion, `receiver.jitterBufferTarget = 600` ms supaya lebih mulus di sinyal naik-turun. Di mode text dikembalikan ke `null`
 
 ## Hasil tes yang sudah lolos (Chrome headless, sumber canvas)

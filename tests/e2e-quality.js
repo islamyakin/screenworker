@@ -71,7 +71,52 @@ const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'GAGAL') + ' ' + msg);
   ok(r2.some(t => t.startsWith('Penonton 1: Hemat ·')) && r2.some(t => t.includes('(otomatis)')), 'baris host menampilkan kualitas tiap penonton ' + JSON.stringify(r2));
   console.log('stat v1:', await v1.$eval('#stat', e => e.textContent), '|', await v1.$eval('#vnum', e => e.textContent));
 
+  // Video macet: deteksi
+  const sk = (...a) => v1.evaluate((...a) => stallKind(...a), ...a);
+  ok(await sk(30000, 0, null, 0) === 'decode', 'data masuk tanpa frame ter-decode = decoder macet');
+  ok(await sk(30000, 0, null, 10) === null, 'tanpa frame karena paket hilang banyak = bukan decoder (urusan jaringan)');
+  ok(await sk(0, 0, null, 0) === null, 'gambar diam tanpa data (dokumen statis) = bukan macet');
+  ok(await sk(5000, 10, 0, 0) === 'render', 'frame ter-decode tapi tidak tampil = pemutar macet');
+  ok(await sk(5000, 10, 9, 0) === null && await sk(5000, 10, null, 0) === null, 'frame tampil atau browser tidak menghitung = bukan macet');
+  const shown = await v1.evaluate(() => $('remote').getVideoPlaybackQuality().totalVideoFrames);
+  console.log('frame tampil (getVideoPlaybackQuality):', shown);
+  ok(await v2.evaluate(() => localStorage.getItem('badc')) === null, 'tidak ada pemulihan palsu selama video normal');
+
+  // Video macet: pemulihan. Decoder macet = codec ditandai rusak lalu sambung ulang dengan codec lain.
+  const codecOf = (pg) => pg.$eval('#stat', e => e.textContent.split(' · ').pop());
+  const c0 = await codecOf(v1);
+  await v1.evaluate((c) => recoverStall('decode', c), c0);
+  await v1.waitForFunction(() => vpc && vpc.connectionState === 'connected' && document.getElementById('msg').hidden, { timeout: 20000 });
+  await sleep(5000);
+  const c1 = await codecOf(v1);
+  ok(c1 && c1 !== c0 && /AV1|VP9|VP8|H264/.test(c1), `decoder macet: pindah codec ${c0} -> ${c1}`);
+  ok(JSON.parse(await v1.evaluate(() => localStorage.getItem('badc'))).includes('video/' + c0), 'codec yang macet diingat');
+  ok((await caps())['Penonton 1'] === 150000, 'kualitas pilihan penonton tetap setelah sambung ulang ' + JSON.stringify(await caps()));
+  // Pemutar macet = video dipasang ulang, koneksi tetap
+  const pc0 = await v1.evaluate(() => { window.__pc = vpc; recoverStall('render'); return true; });
+  await sleep(3000);
+  ok(await v1.evaluate(() => window.__pc === vpc && !document.getElementById('remote').paused && document.getElementById('remote').videoWidth > 0), 'pemutar macet: video dipasang ulang tanpa sambung ulang');
+
+  // Otomatis mengikuti bandwidth: naik setelah 10 detik kalau perkiraan bandwidth host muat untuk tingkat berikutnya
+  const up = (bwe) => v2.evaluate((bwe) => { autoTier = 0; good = bad = 0; for (let i = 0; i < 5; i++) autoQuality({ st: 'ok' }, { q: 'mulus', bwe }); return TIERS[autoTier]; }, bwe);
+  ok(await up(5000) === 'normal', 'bandwidth lega: naik setelah 10 detik');
+  ok(await up(100) === 'hemat', 'bandwidth sempit: tetap, tunggu 30 detik');
+
+  // Mulus: Dokumen 30 fps, Video 60 fps. Bitrate awal dibatasi 1,5 Mbps.
+  await v2.select('#vq', 'mulus'); await host.select('#q1', 'mulus'); await sleep(1500);
+  const enc = () => host.evaluate(() => Object.fromEntries([...peers.values()].map(p => { const e = p.pc.getSenders().find(s => s.track === vtrack).getParameters().encodings[0]; return [labels.get(p.id), e.maxBitrate + '@' + e.maxFramerate]; })));
+  ok((await enc())['Penonton 2'] === '1500000@30', 'Mulus dokumen: 1,5 Mbps 30 fps ' + JSON.stringify(await enc()));
+  await host.select('#c1', 'motion'); await sleep(1500);
+  ok((await enc())['Penonton 2'] === '4000000@60', 'Mulus video: 4 Mbps 60 fps ' + JSON.stringify(await enc()));
+  ok((await enc())['Penonton 1'] === '500000@24', 'penonton yang pilih Hemat tetap Hemat ' + JSON.stringify(await enc()));
+  const sb = await host.evaluate(() => withStartBitrate('v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=fmtp:96 profile-id=0', [...peers.values()].find(p => labels.get(p.id) === 'Penonton 2')));
+  ok(sb.includes('x-google-start-bitrate=1500'), 'bitrate awal Mulus dibatasi 1500 kbps: ' + sb.split('fmtp:96 ')[1]);
+  await sleep(6000);
+  console.log('mulus v2:', await v2.$eval('#stat', e => e.textContent));
+
   // Cek halaman masih responsif sebelum ditutup (bukan macet di loop)
   for (const [n, pg] of [['host', host], ['v1', v1], ['v2', v2]]) console.log('responsif', n, await Promise.race([pg.evaluate(() => 1), sleep(3000).then(() => 'MACET')]));
-  for (const b of bs) await Promise.race([b.close(), sleep(10000)]); // satu-satu, menutup bersamaan kadang macet
+  // Tutup satu-satu; kalau Chrome macet saat ditutup, matikan prosesnya supaya tes tetap selesai
+  for (const b of bs) { await Promise.race([b.close(), sleep(10000)]); try { b.process().kill('SIGKILL'); } catch {} }
+  process.exit(process.exitCode || 0);
 })().catch(e => { console.error(e); process.exit(1); });

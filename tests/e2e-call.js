@@ -98,5 +98,7 @@ const viewAudioIn = (pg) => pg.evaluate(async () => {
   t2 = await tiles(v2, 'vtiles');
   ok(t2.some(t => t.label.startsWith('Penonton 3') && t.w > 0), 'penonton 2 melihat penonton baru ' + JSON.stringify(t2));
 
-  for (const b of bs) await Promise.race([b.close(), sleep(10000)]); // satu-satu, menutup bersamaan kadang macet
+  // Tutup satu-satu; kalau Chrome macet saat ditutup, matikan prosesnya supaya tes tetap selesai
+  for (const b of bs) { await Promise.race([b.close(), sleep(10000)]); try { b.process().kill('SIGKILL'); } catch {} }
+  process.exit(process.exitCode || 0);
 })().catch(e => { console.error(e); process.exit(1); });
