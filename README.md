@@ -32,6 +32,7 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 | fps rendah (5/10/15) | Slide dan dokumen tidak butuh 30 fps |
 | `contentHint = "text"` + `maintain-resolution` | Saat jaringan drop, yang turun fps-nya, teks tetap tajam |
 | Prioritas codec AV1 (lalu VP9, VP8, H264) | AV1 paling hemat bandwidth dan punya alat khusus isi layar. Penonton yang tidak bisa AV1 otomatis dapat VP9 |
+| Penonton memilih codec yang bisa di-decode hardware | HP tanpa decoder AV1 otomatis dapat VP9/H264, jadi tidak tersendat dan delay tidak menumpuk |
 | Bitrate awal dinaikkan (`x-google-start-bitrate`) | Gambar langsung 720p/1080p sejak detik pertama, bukan mulai dari 180p |
 | Jeda otomatis | Kalau penonton pindah tab, pembagi berhenti mengirim ke dia |
 | Pratinjau bisa dimatikan | CPU laptop pembagi lebih ringan |

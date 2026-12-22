@@ -431,6 +431,33 @@ function askAgain() {
   send({ t: 'signal', to: 'host', data: { again: true } });
 }
 
+// Penonton memilih codec yang bisa di-decode hardware. HP yang men-decode AV1 di software
+// tersendat, delay menumpuk, dan suara ikut tertahan karena disinkronkan dengan video.
+const DEC_ORDER = ['video/AV1', 'video/VP9', 'video/H264', 'video/VP8'];
+const hwDecoders = (async () => {
+  const hw = new Set();
+  if (!navigator.mediaCapabilities) return hw;
+  await Promise.all(DEC_ORDER.map(async (m) => {
+    try {
+      const r = await navigator.mediaCapabilities.decodingInfo({ type: 'webrtc', video: { contentType: m, width: 1920, height: 1080, bitrate: 2.5e6, framerate: 30 } });
+      if (r.supported && r.powerEfficient) hw.add(m);
+    } catch {}
+  }));
+  return hw;
+})();
+
+async function preferHwDecode(pc) {
+  try {
+    const hw = await hwDecoders;
+    if (!hw.size) return; // tidak tahu, ikuti urutan host
+    const rank = (c) => (hw.has(c.mimeType) ? 0 : 10) + (DEC_ORDER.indexOf(c.mimeType) + 1 || 9);
+    const codecs = [...RTCRtpReceiver.getCapabilities('video').codecs].sort((a, b) => rank(a) - rank(b));
+    for (const tr of pc.getTransceivers()) {
+      if (tr.receiver.track.kind === 'video' && tr.setCodecPreferences) tr.setCodecPreferences(codecs);
+    }
+  } catch (e) { console.warn('codec pref', e); }
+}
+
 async function onViewMsg(m) {
   if (m.t === 'joined') {
     setMsg(m.host ? 'Menyambung ke pembagi layar…' : 'Menunggu pembagi layar mulai…');
@@ -473,6 +500,7 @@ async function onViewMsg(m) {
       try {
         await pc.setRemoteDescription(d.sdp);
         applyMode(d.mode || vmode);
+        await preferHwDecode(pc);
         await pc.setLocalDescription(await pc.createAnswer());
         send({ t: 'signal', to: 'host', data: { sdp: pc.localDescription } });
         for (const c of vpending) pc.addIceCandidate(c).catch(() => {});

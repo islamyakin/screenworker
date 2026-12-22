@@ -85,6 +85,7 @@ Cara preset diterapkan
 - `contentHint` `text` atau `motion` pada track video, `speech` atau `music` pada track audio
 - `degradationPreference` `maintain-resolution` (text) atau `maintain-framerate` (motion). Kalau browser menolak, `setParameters` diulang tanpa properti itu
 - Prioritas codec lewat `setCodecPreferences` dengan urutan AV1, VP9, VP8, H264. AV1 paling hemat bandwidth tapi paling berat di CPU, dan pemiliknya memilih HD + hemat bandwidth di atas CPU
+- Penonton menanyakan `navigator.mediaCapabilities.decodingInfo({type:'webrtc'})` codec mana yang `powerEfficient` (decoder hardware), lalu `setCodecPreferences` di transceiver-nya sebelum `createAnswer`. Host mengirim dengan codec pertama di answer. Alasannya, HP tanpa decoder AV1 hardware membuat delay parah dan suara ikut tertahan (dilaporkan pemilik). Kalau tidak ada info, urutan host yang dipakai
 - Host menambahkan `x-google-start-bitrate` (80% bitrate preset) ke `a=fmtp` video di answer penonton sebelum `setRemoteDescription`, lalu memanggil `applyParams` lagi. Tanpa ini WebRTC mulai dari ~300 kbps dan gambar 180p selama ~10 detik pertama. Kalau browser menolak SDP itu, answer asli dipakai
 - Diuji dan dibuang: `degradationPreference: 'balanced'` di mode motion malah tertahan di 180–240p 10 fps
 - Capture diminta `frameRate max 30, height max 1080`. Di mode motion ditambah `displaySurface:'browser'` supaya pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge), dan checkbox audio otomatis tercentang
