@@ -35,6 +35,7 @@ const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'GAGAL') + ' ' + msg);
   ok(await cls({ ...base, frz: true }, null) === 'jaringan', 'tanpa data host = sisi belum pasti');
 
   await sleep(9000);
+  await host.$eval('#hstat', e => e.click()); await sleep(300);
   const rows = await host.$$eval('#vlist .vrow', els => els.map(e => ({ name: e.children[0].textContent, num: e.children[1].textContent, why: e.children[3].textContent, bars: e.children[2].width })));
   ok(rows.length === 2 && rows.every(r => r.why && r.bars > 0), 'host melihat histogram tiap penonton ' + JSON.stringify(rows));
   ok(!(await host.$eval('#legendH', e => e.hidden)), 'legenda warna tampil di host');

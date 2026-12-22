@@ -21,7 +21,7 @@
 <section id="home">
   <div class="page">
     <header class="top">
-      <div class="row"><a class="mark" href="/">KINO</a><span class="mono mut">(Screen share)</span></div>
+      <div class="row"><a class="mark" href="/">KINO</a><span class="mono mut">Duo</span></div>
       <div class="row">
         <button class="small" id="installBtn" hidden><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M128 32v128m-48-48 48 48 48-48M40 168v32a16 16 0 0 0 16 16h144a16 16 0 0 0 16-16v-32"/></svg>Install app</button>
         <button class="small theme" aria-label="Toggle dark mode"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M128 32a96 96 0 0 1 0 192z" style="fill:currentColor"/></svg></button>
@@ -51,55 +51,47 @@
 </section>
 
 <section id="host" hidden>
-  <div class="page">
-    <header class="top">
-      <div class="row"><span class="mark">KINO</span><span class="mono mut">(Sharing)</span></div>
-      <div class="row mono"><span class="row"><span class="dot on" id="hdot"></span><span id="hstate">Sharing</span></span><span id="count" class="mut">0 viewers</span><button class="small theme" aria-label="Toggle dark mode"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M128 32a96 96 0 0 1 0 192z" style="fill:currentColor"/></svg></button></div>
-    </header>
+  <header class="top">
+    <div class="row"><span class="mark">KINO</span><span class="mono mut">(Sharing)</span></div>
+    <div class="row"><span class="mono mut">ROOM <span id="roomId"></span></span><button class="small theme" aria-label="Toggle dark mode"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M128 32a96 96 0 0 1 0 192z" style="fill:currentColor"/></svg></button></div>
+  </header>
 
-    <main class="duo">
-      <div class="stack">
-        <article class="card frame">
-          <header class="cap"><b>Your screen</b><span id="up" class="mono mut">Upload —</span></header>
-          <video id="preview" muted playsinline autoplay></video>
-          <footer class="cap foot">
-            <div class="row">
-              <button id="hmic" class="small media" data-k="audio">Mic</button>
-              <button id="hcam" class="small media" data-k="video">Camera</button>
-            </div>
-            <button id="togglePrev" class="small">Hide preview</button>
-          </footer>
-        </article>
-        <div class="small mut">Use earphones so the video's sound doesn't leak into the mic.</div>
-        <div class="tiles" id="htiles"></div>
+  <div class="stage">
+    <article class="card screen">
+      <header class="cap">
+        <span class="name"><span class="dot on" id="hdot"></span><b id="hstate">Sharing</b></span>
+        <button id="hstat" class="stat" aria-label="Invite, quality and viewers"><span id="count">0 viewers</span> · <span id="up">Upload —</span> ▾</button>
+      </header>
+      <div class="vbox">
+        <video id="preview" muted playsinline autoplay></video>
+        <div class="msg" id="prevOff" hidden>Preview hidden to save CPU. Viewers still see your screen.</div>
       </div>
-
-      <aside class="stack">
-        <div class="card pad stack">
-          <div>
-            <div class="mono mut">ROOM <span id="roomId"></span></div>
-            <h2>Invite viewers</h2>
-          </div>
-          <div class="row"><input id="link" readonly aria-label="Link"><button id="copy">Copy</button></div>
-          <div class="row">
-            <select id="q1" aria-label="Quality"></select>
-            <select id="c1" aria-label="Content type">
-              <option value="text">Document / slides</option>
-              <option value="motion">Video / motion</option>
-            </select>
-          </div>
-          <div class="small mut" id="note"></div>
-          <div class="small mut" id="tip" hidden>Tip: make the video full screen in that tab, so only the video is sent, not the site's menus.</div>
-          <button class="danger" id="stopBtn">Stop sharing</button>
+      <div id="hinfo" class="info stack" hidden>
+        <div class="row"><input id="link" readonly aria-label="Link"><button id="copy">Copy</button></div>
+        <div class="row">
+          <select id="q1" aria-label="Quality"></select>
+          <select id="c1" aria-label="Content type">
+            <option value="text">Document / slides</option>
+            <option value="motion">Video / motion</option>
+          </select>
         </div>
-        <div class="card pad stack">
-          <b>Viewers</b>
-          <div id="vlist" class="stack"></div>
-          <div class="legend" id="legendH" hidden></div>
-        </div>
-      </aside>
-    </main>
+        <div class="small mut" id="note"></div>
+        <div class="small mut" id="tip" hidden>Tip: make the video full screen in that tab, so only the video is sent, not the site's menus.</div>
+        <div class="row"><span class="small mut">Use earphones so the video's sound doesn't leak into the mic.</span><button id="togglePrev" class="small">Hide preview</button></div>
+        <b>Viewers</b>
+        <div id="vlist" class="stack"></div>
+        <div class="legend" id="legendH" hidden></div>
+      </div>
+    </article>
+    <div class="tiles" id="htiles"></div>
   </div>
+
+  <footer class="bar" id="hbar">
+    <button id="hmic" class="small media" data-k="audio">Mic</button>
+    <button id="hcam" class="small media" data-k="video">Camera</button>
+    <button id="invite" class="small">Copy link</button>
+    <button id="stopBtn" class="small danger">Stop sharing</button>
+  </footer>
 </section>
 
 <script src="common.js"></script>

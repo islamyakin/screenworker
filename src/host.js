@@ -356,6 +356,7 @@ async function startShare() {
   $('link').value = location.origin + location.pathname + '?r=' + room;
   $('roomId').textContent = room;
   $('preview').hidden = false;
+  $('prevOff').hidden = true;
   $('preview').srcObject = stream;
   $('togglePrev').textContent = 'Hide preview';
   show('host');
@@ -404,17 +405,21 @@ $('q1').onchange = () => setQuality($('q1').value);
 $('c1').value = content;
 $('c1').onchange = () => setContent($('c1').value);
 $('stopBtn').onclick = stopShare;
-$('copy').onclick = async () => {
+async function copyLink(btn, label) {
   try { await navigator.clipboard.writeText($('link').value); }
   catch { $('link').select(); document.execCommand('copy'); }
-  $('copy').textContent = 'Copied';
-  setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
-};
+  btn.textContent = 'Copied';
+  setTimeout(() => { btn.textContent = label; }, 1500);
+}
+$('copy').onclick = () => copyLink($('copy'), 'Copy');
+$('invite').onclick = () => copyLink($('invite'), 'Copy link');
+$('hstat').onclick = () => { $('hinfo').hidden = !$('hinfo').hidden; renderVList(); };
 $('togglePrev').onclick = () => {
   const v = $('preview');
   v.hidden = !v.hidden;
   v.srcObject = v.hidden ? null : stream;
   $('togglePrev').textContent = v.hidden ? 'Show preview' : 'Hide preview';
+  $('prevOff').hidden = !v.hidden;
 };
 fillQuality();
 
