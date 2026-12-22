@@ -11,7 +11,7 @@ const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH 
       window.__gdmOpts = o;
       const c = document.createElement('canvas'); c.width = 1920; c.height = 1080;
       const g = c.getContext('2d'); let t = 0;
-      (function draw(){ t++; // gambar bergerak penuh layar, mirip siaran olahraga
+      (function draw(){ t++;
         for (let i=0;i<40;i++){ g.fillStyle=`hsl(${(i*9+t*3)%360},70%,50%)`; g.fillRect((i*97+t*11)%1920,(i*53+t*7)%1080,300,200); }
         g.fillStyle='#000'; g.font='80px sans-serif'; g.fillText('GOL! '+t, 700, 540);
         requestAnimationFrame(draw); })();
@@ -22,7 +22,6 @@ const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH 
     };
   });
   await host.goto(URL);
-  // Jenis isi tidak dipilih di halaman awal lagi; pakai pilihan tersimpan seperti pengguna yang kembali
   await host.evaluate(() => localStorage.setItem('c', 'motion')); await host.reload();
   console.log('home q options:', await host.$$eval('#q1 option', o => o.map(x => x.textContent).join(' | ')), '| audio checked:', await host.$eval('#aud', e => e.checked));
   await host.click('#startBtn');

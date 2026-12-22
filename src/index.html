@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>GR Antosan</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GR Antosan">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141313" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="home">
+  <div class="page">
+    <header class="top">
+      <div class="row"><a class="mark" href="/">LAYAR</a><span class="mono mut">(Screen share)</span></div>
+      <div id="installRow" hidden>
+        <button class="small" id="installBtn"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M128 32v128m-48-48 48 48 48-48M40 168v32a16 16 0 0 0 16 16h144a16 16 0 0 0 16-16v-32"/></svg>Install app</button>
+      </div>
+    </header>
+
+    <main class="hero">
+      <div>
+        <h1>Share your screen.</h1>
+        <p class="lead">Light on data. No account needed.</p>
+      </div>
+
+      <div class="card pad stack">
+        <label class="row small"><input type="checkbox" id="aud"> Include sound</label>
+        <button class="primary" id="startBtn"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><rect x="40" y="56" width="176" height="120" rx="8"/><path d="M96 208h64M128 176v32M128 144V88M104 112l24-24 24 24"/></svg>Share screen</button>
+        <div id="noShare" class="small mut" hidden>This device can't share its screen (usually phones). You can still watch.</div>
+        <div class="sep">or watch</div>
+        <form class="row" id="joinForm">
+          <input id="code" placeholder="Code or link" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button>Join</button>
+        </form>
+        <div id="homeErr" class="small" style="color:var(--bad)" hidden></div>
+        <div id="iosInstall" class="small mut" hidden>To install on iPhone or iPad, tap Share, then Add to Home Screen.</div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<section id="host" hidden>
+  <div class="page">
+    <header class="top">
+      <div class="row"><span class="mark">LAYAR</span><span class="mono mut">(Sharing)</span></div>
+      <div class="row mono"><span class="row"><span class="dot on" id="hdot"></span><span id="hstate">Sharing</span></span><span id="count" class="mut">0 viewers</span></div>
+    </header>
+
+    <main class="duo">
+      <div class="stack">
+        <article class="card frame">
+          <header class="cap"><b>Your screen</b><span id="up" class="mono mut">Upload —</span></header>
+          <video id="preview" muted playsinline autoplay></video>
+          <footer class="cap foot">
+            <div class="row">
+              <button id="hmic" class="small media" data-k="audio">Mic</button>
+              <button id="hcam" class="small media" data-k="video">Camera</button>
+            </div>
+            <button id="togglePrev" class="small">Hide preview</button>
+          </footer>
+        </article>
+        <div class="small mut">Use earphones so the video's sound doesn't leak into the mic.</div>
+        <div class="tiles" id="htiles"></div>
+      </div>
+
+      <aside class="stack">
+        <div class="card pad stack">
+          <div>
+            <div class="mono mut">ROOM <span id="roomId"></span></div>
+            <h2>Invite viewers</h2>
+          </div>
+          <div class="row"><input id="link" readonly aria-label="Link"><button id="copy">Copy</button></div>
+          <div class="row">
+            <select id="q1" aria-label="Quality"></select>
+            <select id="c1" aria-label="Content type">
+              <option value="text">Document / slides</option>
+              <option value="motion">Video / motion</option>
+            </select>
+          </div>
+          <div class="small mut" id="note"></div>
+          <div class="small mut" id="tip" hidden>Tip: make the video full screen in that tab, so only the video is sent, not the site's menus.</div>
+          <button class="danger" id="stopBtn">Stop sharing</button>
+        </div>
+        <div class="card pad stack">
+          <b>Viewers</b>
+          <div id="vlist" class="stack"></div>
+          <div class="legend" id="legendH" hidden></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+</section>
+
+<script src="common.js"></script>
+<script src="host.js"></script>
+</body>
+</html>

@@ -4,18 +4,27 @@ Webapp berbagi layar yang minimalis, mirip Google Meet tapi jauh lebih sederhana
 
 Pemakaian utama pemiliknya adalah berbagi tab vidio.com (video sampai 1080p) untuk nonton bareng. Sudah dicek bahwa vidio tidak tampil hitam saat dibagikan lewat Google Meet. Karena Layar memakai API capture yang sama (`getDisplayMedia`), hasilnya juga tidak hitam selama browser dan laptopnya sama.
 
-Bahasa UI dan dokumentasi adalah bahasa Indonesia yang santai dan natural. Hindari titik dua di judul dan label bullet.
+Bahasa UI aplikasi adalah bahasa Inggris. Dokumentasi (README, CLAUDE.md) tetap bahasa Indonesia yang santai dan natural. Hindari titik dua di judul dan label bullet.
+
+Kode ditulis tanpa komentar (permintaan pemilik), termasuk file config. Penjelasan desain ditaruh di CLAUDE.md.
 
 ## Struktur
 
 ```
 signaling.js         logika ruang signaling + daftar ICE (STUN/TURN), dipakai server.js dan worker.js
-server.js            versi Node: HTTP (index.html terkompresi) + WebSocket (satu dependency: ws)
+server.js            versi Node: HTTP (dua halaman hasil build, terkompresi) + WebSocket
 worker.js            versi Cloudflare Workers (signaling di satu Durable Object)
 wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang screenworker)
-public/_headers      header keamanan untuk Static Assets Cloudflare
-public/index.html    seluruh frontend dalam satu file (HTML + CSS + JS, tanpa build step)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera, quality = kualitas per penonton + grafik lag)
+build.js             menggabung src/ jadi dua halaman minify (dist/index.html pengirim, dist/view.html penonton)
+src/index.html       markup halaman pengirim (beranda + host)
+src/view.html        markup halaman penonton
+src/style.css        tampilan bersama
+src/common.js        konstanta, util, signaling, mic/kamera, grafik lag (dipakai dua halaman)
+src/host.js          logika pengirim
+src/view.js          logika penonton
+src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
+src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera, quality = kualitas per penonton + grafik lag, pwa = service worker + bisa di-install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -24,14 +33,17 @@ Dockerfile
 
 ```bash
 npm install
-npm start                       # http://localhost:8080
+npm start                       # http://localhost:8080 (build halaman di memori saat start)
+npm run build                   # tulis dist/ (dipakai wrangler, otomatis lewat [build] di wrangler.toml)
 npm run test:e2e                # server harus sudah jalan di BASE_URL (default http://localhost:8080)
 CHROME_PATH=/path/ke/chrome BASE_URL=http://localhost:8090 npm run test:e2e
 npm run cf:dev                  # versi Workers di lokal, http://localhost:8787
 npm run deploy                  # deploy ke Cloudflare (butuh wrangler login)
 ```
 
-Logika signaling dan ICE ada di satu tempat, `signaling.js` (CommonJS, dibundel wrangler untuk Workers, butuh WebCrypto global jadi Node 20+). `server.js` dan `worker.js` cuma pembungkus. Tes e2e bisa diarahkan ke salah satunya lewat `BASE_URL`. `server.js` mengompres `index.html` sekali saat start, jadi restart server setelah mengubah halaman sebelum menjalankan tes.
+Logika signaling dan ICE ada di satu tempat, `signaling.js` (CommonJS, dibundel wrangler untuk Workers, butuh WebCrypto global jadi Node 20+). `server.js` dan `worker.js` cuma pembungkus. Tes e2e bisa diarahkan ke salah satunya lewat `BASE_URL`. `server.js` membangun dan mengompres halaman sekali saat start, jadi restart server setelah mengubah `src/` sebelum menjalankan tes.
+
+Frontend dipecah per peran. `common.js` tidak memanggil kode host/penonton langsung, tiap halaman mendaftarkan handler-nya ke objek `page` (`onMessage`, `onReconnecting`, `onMediaChange`). `/` tanpa `?r` dapat halaman pengirim, `/?r=kode` dapat halaman penonton. Di Workers pemilihan ini dikerjakan `worker.js` (`run_worker_first = ["/"]`, lalu `env.ASSETS.fetch`), di Node oleh `server.js`. Link lama `/?r=` tetap jalan tanpa redirect.
 
 Repo GitHub ada di `islamyakin/screenworker` (branch `main`).
 
@@ -39,13 +51,13 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 
 ## Arsitektur
 
-- Video mengalir peer-to-peer lewat WebRTC dan **tidak lewat server**. Server hanya signaling (meneruskan offer/answer/ICE) dan menyajikan `index.html`.
+- Video mengalir peer-to-peer lewat WebRTC dan **tidak lewat server**. Server hanya signaling (meneruskan offer/answer/ICE) dan menyajikan halaman.
 - Topologi mesh, host membuat satu `RTCPeerConnection` per penonton. Upload host = bitrate × jumlah penonton. Batas default `MAX_VIEWERS=12`.
 - Hanya host yang membuat offer. Penonton selalu menjawab, jadi tidak perlu "perfect negotiation".
 - Kompresi dan pemecahan paket tidak dikerjakan manual. Encoder WebRTC (AV1, atau VP9 kalau penonton tidak bisa AV1) yang mengompres, RTP yang memecah paket, dan congestion control bawaan yang menyesuaikan kualitas.
 - Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. Penonton HP data seluler terbukti macet di "Menyambungkan…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
-- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Ukurannya sekitar 7 KB lewat kabel. Di Cloudflare, kompresi dan ETag diurus Static Assets.
+- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify, halaman pengirim sekitar 10 KB dan halaman penonton sekitar 9,6 KB lewat kabel (brotli). Di Cloudflare, kompresi dan ETag diurus Static Assets.
 
 ### Protokol signaling (JSON lewat WebSocket `/ws`)
 
@@ -79,7 +91,8 @@ Isi `data` di signal
 - `applyParams` membedakan sender layar (`vtrack`/`atrack`, preset) dan slot (kamera 150 kbps, mic 32 kbps). Saat tab penonton tersembunyi, slot audio tetap aktif supaya obrolan tetap terdengar.
 - `jitterBufferTarget` 600 ms dan statistik resolusi di bar hanya untuk transceiver layar (`vscr`), jadi obrolan tidak ikut tertunda.
 - Mic memakai echoCancellation/noiseSuppression/autoGainControl (beda dengan audio tab yang mentah). AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
-- Kotak kamera penonton (`#vtiles`) digeser sebagai satu grup lewat pointer events. Posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong (bukan piksel), jadi tetap pas saat HP diputar atau jumlah kamera berubah. Batas bawahnya di atas `#bar` supaya tombol tidak tertutup
+- Halaman penonton berbingkai seperti mockup DuoCast. Header, bingkai layar dengan strip judul (titik status + tombol `#stat` berisi kualitas dan telemetri), kotak kamera di kolom samping (desktop) atau grid 2 kolom di bawah video (HP/tablet tegak), dan bar tombol selalu tampil di bawah. Panel kualitas `#vinfo` menempel di bawah strip judul, di HP tegak jadi bagian bingkai.
+- Layar penuh (`#fs`) menambah kelas `immersive` di `#view` lewat `fullscreenchange`. Di mode ini video mengisi layar hitam, strip judul dan bar jadi overlay yang tersembunyi sampai video diketuk/diklik (kelas `idle`, hilang sendiri setelah 3 detik, `pointer-events:none` saat tersembunyi supaya Leave tidak kepencet). Di desktop gerakan mouse juga memunculkannya (`pointerType === 'mouse'` saja). Kotak kamera hanya bisa digeser di mode ini, sebagai satu grup lewat pointer events, posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong di antara strip judul dan bar. Chrome headless tidak menjalankan fullscreen API, jadi tes menyalakan kelas `immersive` langsung.
 - `maxPayload` signaling dinaikkan ke 256 KB, karena offer membesar sekitar 4 KB per slot kamera.
 - ponytail: upload host = layar × N + (kamera+mic) × sumber × N. Kalau terasa berat, pindah ke SFU (lihat ide lanjutan).
 
@@ -95,9 +108,15 @@ Isi `data` di signal
 
 Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB. Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi.
 
+### PWA
+
+- Bisa di-install di desktop, tablet, dan HP. Manifest `display: standalone` tanpa `orientation`, jadi tablet/HP bebas diputar. Ikon monokrom DuoCast (latar hitam, glyph layar putih), dibuat dari `src/icon.svg` lalu dirender ke PNG 192/512, maskable 512, dan apple-touch-icon 180. Kalau ikon diubah, render ulang PNG-nya.
+- Tombol Install app di beranda muncul lewat `beforeinstallprompt` (Chrome/Edge desktop dan Android). iPhone/iPad tidak punya event itu, jadi muncul petunjuk Share lalu Add to Home Screen.
+- `sw.js` network-first, hanya untuk navigasi. Halaman selalu diambil dari jaringan dulu supaya tidak ada versi lama yang nyangkut setelah deploy (protokol host dan penonton harus sama). Cache cuma dipakai saat offline, dengan kunci `/` (pengirim) dan `/view` (penonton). `/ws`, `/config`, dan aset lain tidak disentuh.
+
 ## Preset kualitas
 
-Dua mode isi, masing-masing empat preset (lihat `PRESETS` di `index.html`).
+Dua mode isi, masing-masing empat preset (lihat `PRESETS` di `src/common.js`).
 
 | Mode | Preset | Tinggi maks | fps | Bitrate video |
 |---|---|---|---|---|
@@ -141,8 +160,8 @@ Catatan tes. Di headless, tab di belakang dianggap `document.hidden`, jadi fitur
 
 - **Tanpa WebGL/WASM untuk encoding.** Encoder bawaan browser memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat daripada encoder WASM. WebGL/WASM baru relevan untuk fitur seperti crop area, blur bagian sensitif, atau upscaling di sisi penonton.
 - **Tanpa chunking/HLS manual.** Model WebRTC cocok untuk nonton bareng beberapa orang dengan delay di bawah 1 detik. HLS/DASH baru relevan untuk ribuan penonton (delay 5–30 detik, butuh server lebih berat).
-- **Frontend satu file tanpa framework** supaya halaman kecil dan cepat dibuka di sinyal jelek.
-- **Tampilan mengikuti Kumo (design system Cloudflare), tapi tanpa React.** Token warna, radius 8px, tinggi kontrol 36px, ring 1px, dan tombol primary biru bergradasi ditulis ulang dengan CSS biasa. Warna oklch Kumo dikonversi ke hex karena `oklch()`/`light-dark()` tidak jalan di Chrome HP lama. Terang/gelap ikut `prefers-color-scheme`, kecuali bar penonton yang selalu gelap karena di atas video.
+- **Frontend tanpa framework**, dipecah per peran di `src/` lalu digabung + minify oleh `build.js` (html-minifier-terser). Penonton hanya mengunduh kode penonton, jadi halaman kecil dan cepat dibuka di sinyal jelek.
+- **Tampilan mengikuti DuoCast**, design system dari project Stitch pemilik (Couples Screen Sharing App, `DESIGN.md` di sana). Swiss editorial monokrom, hitam di atas putih, garis hairline 1px `#C8C5CB`, sudut tajam 2px, tanpa bayangan, merah `#BA1A1A` untuk Stop/Leave, hijau/oranye hanya untuk titik status, plus palet gelapnya untuk `prefers-color-scheme: dark`. Font Inter dan Red Hat Mono dari mockup diganti font sistem dan monospace sistem supaya halaman tetap ringan di sinyal jelek. Fitur di mockup yang tidak ada di Layar (pilihan Netflix/YouTube, kontrol putar/timeline, Queue/History/Settings, indikator sync) sengaja tidak dibuat
 
 ## Ide lanjutan yang sudah dibahas
 

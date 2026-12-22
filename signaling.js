@@ -1,16 +1,11 @@
 'use strict';
-// Logika server yang sama untuk server.js (Node) dan worker.js (Cloudflare Workers):
-// ruang signaling dan daftar ICE (STUN/TURN). Video tidak lewat sini, hanya pesan kecil offer/answer/ICE.
-// Butuh WebCrypto global (Node 20+, Workers).
 
 const ROOM_RE = /^[a-z0-9-]{4,40}$/;
-const MAX_PAYLOAD = 256 * 1024; // offer membesar seiring jumlah kamera/mic peserta
+const MAX_PAYLOAD = 256 * 1024;
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const tx = (ws, obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
 
-// Ruang: id -> { host: ws|null, key: string|null, viewers: Map<id, ws> }.
-// Socket cukup punya send(), readyState, dan close(). drop(ws) memutus host lama yang digantikan.
 function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
   const rooms = new Map();
 
@@ -25,8 +20,7 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
 
   function host(ws, r, m) {
     const key = typeof m.key === 'string' ? m.key.slice(0, 64) : '';
-    if (r.key && r.key !== key) return tx(ws, { t: 'error', msg: 'Ruang ini sedang dipakai orang lain.' });
-    // Host yang sama menyambung ulang: ganti koneksi lama
+    if (r.key && r.key !== key) return tx(ws, { t: 'error', msg: 'This room is already in use by someone else.' });
     if (r.host && r.host !== ws) {
       const old = r.host;
       old.room = null;
@@ -40,14 +34,13 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
   function join(ws, r, m) {
     if (r.viewers.size >= maxViewers) {
       cleanup(m.room);
-      return tx(ws, { t: 'error', msg: 'Ruang penuh.' });
+      return tx(ws, { t: 'error', msg: 'Room is full.' });
     }
     r.viewers.set(ws.id, ws); ws.room = m.room; ws.role = 'view';
     tx(ws, { t: 'joined', id: ws.id, host: !!r.host });
     tx(r.host, { t: 'viewer', id: ws.id });
   }
 
-  // Host mengisi `to` dengan id penonton, penonton selalu ke 'host'
   function relay(ws, r, m) {
     let target = null;
     if (ws.role === 'host' && r.host === ws) target = r.viewers.get(m.to);
@@ -55,7 +48,6 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
     tx(target, { t: 'signal', from: ws.id, data: m.data });
   }
 
-  // Host berhenti dengan sengaja: penonton diberi tahu ended:true
   function end(ws, r) {
     const id = ws.room;
     r.host = null; r.key = null; ws.room = null;
@@ -73,8 +65,8 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
       if (!m || typeof m !== 'object') return;
 
       if (m.t === 'host' || m.t === 'join') {
-        if (ws.room) return; // satu peran per koneksi
-        if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) return tx(ws, { t: 'error', msg: 'Kode ruang tidak valid.' });
+        if (ws.room) return;
+        if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) return tx(ws, { t: 'error', msg: 'Invalid room code.' });
         return (m.t === 'host' ? host : join)(ws, getRoom(m.room), m);
       }
       const r = ws.room && rooms.get(ws.room);
@@ -83,7 +75,6 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
       else if (m.t === 'end' && ws.role === 'host' && r.host === ws) end(ws, r);
     },
 
-    // Aman dipanggil dua kali (Workers bisa memicu close dan error)
     close(ws) {
       const id = ws.room;
       if (!id) return;
@@ -91,7 +82,6 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
       const r = rooms.get(id);
       if (!r) return;
       if (ws.role === 'host' && r.host === ws) {
-        // Putus mendadak: video P2P bisa saja masih jalan, jadi penonton tidak langsung diputus
         r.host = null;
         for (const v of r.viewers.values()) tx(v, { t: 'host-left', ended: false });
       } else if (ws.role === 'view' && r.viewers.get(ws.id) === ws) {
@@ -103,8 +93,6 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
   };
 }
 
-// Daftar ICE untuk /config. env = process.env (Node) atau env Workers.
-// Urutan: TURN Cloudflare (kalau key-nya ada), lalu STUN + TURN sendiri (coturn).
 async function iceServers(env) {
   if (env.CF_TURN_KEY_ID && env.CF_TURN_KEY_API_TOKEN) {
     const list = await cloudflareTurn(env);
@@ -119,7 +107,6 @@ async function iceServers(env) {
   return list;
 }
 
-// TURN Cloudflare (Realtime). Penonton di data seluler/CGNAT butuh relay ini.
 async function cloudflareTurn(env) {
   try {
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.CF_TURN_KEY_ID}/credentials/generate-ice-servers`, {
@@ -133,7 +120,6 @@ async function cloudflareTurn(env) {
   return null;
 }
 
-// coturn use-auth-secret: username = waktu kedaluwarsa, credential = HMAC-SHA1(secret, username)
 async function coturnCredential(secret, ttl = 6 * 3600) {
   const username = `${Math.floor(Date.now() / 1000) + ttl}:layar`;
   const enc = new TextEncoder();

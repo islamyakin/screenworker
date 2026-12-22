@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>GR Antosan</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GR Antosan">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141313" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="view" hidden>
+  <header class="top">
+    <div class="row"><span class="mark">LAYAR</span><span class="mono mut">(Watching)</span></div>
+    <span class="mono mut" id="vroom"></span>
+  </header>
+
+  <div class="stage">
+    <article class="card screen">
+      <header class="cap">
+        <span class="name"><span class="dot wait" id="vdot"></span><b>Shared screen</b></span>
+        <button id="stat" aria-label="Quality and stats">Quality ▾</button>
+      </header>
+      <div class="vbox">
+        <video id="remote" playsinline autoplay muted></video>
+        <div id="msg">Connecting…</div>
+      </div>
+      <div id="vinfo" class="stack" hidden>
+        <div class="row">
+          <b>Quality</b>
+          <select id="vq" aria-label="Quality you receive">
+            <option value="auto">Auto</option>
+            <option value="hemat">Saver</option><option value="normal">Normal</option><option value="jernih">Sharp</option><option value="mulus">Smooth (up to 60 fps)</option>
+          </select>
+        </div>
+        <canvas class="hist" id="vhist"></canvas>
+        <b id="vnow"></b>
+        <div id="vwhy" class="small"></div>
+        <div id="vnum" class="mut"></div>
+        <div class="legend"></div>
+      </div>
+    </article>
+    <div class="tiles" id="vtiles"></div>
+  </div>
+
+  <footer id="bar">
+    <button id="unmute" class="small" hidden>Turn on sound</button>
+    <button id="vmic" class="small media" data-k="audio">Mic</button>
+    <button id="vcam" class="small media" data-k="video">Camera</button>
+    <button id="fs" class="small">Full screen</button>
+    <button id="leave" class="small danger">Leave</button>
+  </footer>
+</section>
+
+<script src="common.js"></script>
+<script src="view.js"></script>
+</body>
+</html>

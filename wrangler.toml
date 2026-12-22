@@ -2,10 +2,13 @@ name = "screenworker"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
-# index.html dilayani langsung oleh Cloudflare (brotli/gzip + ETag otomatis).
-# Path yang bukan file (/ws, /config, /healthz) diteruskan ke worker.js.
+[build]
+command = "node build.js"
+
 [assets]
-directory = "./public"
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/"]
 
 [[durable_objects.bindings]]
 name = "SIGNAL"
@@ -18,8 +21,3 @@ new_sqlite_classes = ["Signal"]
 [vars]
 CF_TURN_KEY_ID = "94ef966e8ed856c24b97d0d242a2d6d5"
 MAX_VIEWERS = "12"
-# STUN_URLS = "stun:stun.l.google.com:19302"
-# TURN_URLS = "turn:turn.contoh.id:3478?transport=udp,turns:turn.contoh.id:5349"
-# Rahasia jangan ditaruh di sini. API token TURN Cloudflare disimpan sebagai secret
-#   npx wrangler secret put CF_TURN_KEY_API_TOKEN
-# Kalau CF_TURN_KEY_ID dan token itu ada, TURN_URLS/TURN_SECRET diabaikan.

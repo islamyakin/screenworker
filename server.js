@@ -1,31 +1,42 @@
 'use strict';
-// Layar versi Node: menyajikan index.html dan signaling WebSocket.
-// Video TIDAK lewat server ini, video mengalir peer-to-peer (WebRTC).
-// Logika ruang dan ICE ada di signaling.js (sama dengan worker.js).
 
 const http = require('http');
-const fs = require('fs');
-const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { MAX_PAYLOAD, createRooms, iceServers } = require('./signaling');
+const fs = require('fs');
+const path = require('path');
+const { build, SRC, FILES } = require('./build');
 
 const PORT = Number(process.env.PORT) || 8080;
 const HEARTBEAT_MS = 25000;
 
-// ---------- Halaman (dikompres sekali di awal, hemat kuota pengguna) ----------
-const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
-const page = {
-  raw: html,
-  br: zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }),
-  gzip: zlib.gzipSync(html, { level: 9 }),
-  etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 16) + '"',
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
 };
+const pages = {};
+const files = new Map();
 
-function sendPage(req, res) {
+function prepare(data, type) {
+  const raw = Buffer.from(data);
+  const text = !type.startsWith('image/png');
+  return {
+    type,
+    raw,
+    br: text && zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }),
+    gzip: text && zlib.gzipSync(raw, { level: 9 }),
+    etag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"',
+  };
+}
+
+function sendFile(req, res, page) {
   const headers = {
-    'content-type': 'text/html; charset=utf-8',
+    'content-type': page.type,
     'cache-control': 'no-cache',
     etag: page.etag,
     vary: 'accept-encoding',
@@ -38,8 +49,8 @@ function sendPage(req, res) {
   }
   const ae = req.headers['accept-encoding'] || '';
   let body = page.raw;
-  if (/\bbr\b/.test(ae)) { body = page.br; headers['content-encoding'] = 'br'; }
-  else if (/\bgzip\b/.test(ae)) { body = page.gzip; headers['content-encoding'] = 'gzip'; }
+  if (page.br && /\bbr\b/.test(ae)) { body = page.br; headers['content-encoding'] = 'br'; }
+  else if (page.gzip && /\bgzip\b/.test(ae)) { body = page.gzip; headers['content-encoding'] = 'gzip'; }
   headers['content-length'] = body.length;
   res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : body);
@@ -50,20 +61,19 @@ function sendText(res, status, text, type = 'text/plain') {
   res.end(text);
 }
 
-// ---------- HTTP ----------
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://x');
+  const { pathname, searchParams } = new URL(req.url, 'http://x');
   if (pathname === '/config') return sendText(res, 200, JSON.stringify({ iceServers: await iceServers(process.env) }), 'application/json');
   if (pathname === '/healthz') return sendText(res, 200, 'ok');
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, '');
+  if (files.has(pathname)) return sendFile(req, res, files.get(pathname));
   if (pathname !== '/' && pathname !== '/index.html') return sendText(res, 404, 'not found');
-  sendPage(req, res);
+  sendFile(req, res, searchParams.has('r') ? pages.view : pages.host);
 });
 
-// ---------- Signaling ----------
 const rooms = createRooms({
   maxViewers: Number(process.env.MAX_VIEWERS) || 12,
-  drop: (ws) => ws.terminate(), // host lama yang digantikan biasanya sudah mati, tidak perlu handshake
+  drop: (ws) => ws.terminate(),
 });
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_PAYLOAD });
 
@@ -75,7 +85,6 @@ wss.on('connection', (ws) => {
   ws.on('close', () => rooms.close(ws));
 });
 
-// Buang koneksi mati (HP pindah jaringan, dsb.)
 const heartbeat = setInterval(() => {
   for (const ws of wss.clients) {
     if (!ws.alive) { ws.terminate(); continue; }
@@ -84,7 +93,12 @@ const heartbeat = setInterval(() => {
   }
 }, HEARTBEAT_MS);
 
-server.listen(PORT, () => console.log(`Layar jalan di http://localhost:${PORT}`));
+build().then(({ host, view }) => {
+  pages.host = prepare(host, TYPES['.html']);
+  pages.view = prepare(view, TYPES['.html']);
+  for (const f of FILES) files.set('/' + f, prepare(fs.readFileSync(path.join(SRC, f)), TYPES[path.extname(f)]));
+  server.listen(PORT, () => console.log(`Layar jalan di http://localhost:${PORT}`));
+});
 
 function shutdown() {
   clearInterval(heartbeat);

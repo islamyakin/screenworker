@@ -1,16 +1,19 @@
-// Layar versi Cloudflare Workers. index.html disajikan Static Assets (folder public/),
-// Worker ini cuma melayani /config, /healthz, dan signaling /ws lewat Durable Object.
-// Logika ruang dan ICE ada di signaling.js (sama dengan server.js). Video tetap P2P, tidak lewat Cloudflare.
 import { DurableObject } from 'cloudflare:workers';
 import { createRooms, iceServers } from './signaling.js';
 
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  out.headers.set('x-content-type-options', 'nosniff');
+  out.headers.set('referrer-policy', 'no-referrer');
+  return out;
+}
+
 export default {
   async fetch(req, env) {
-    const { pathname } = new URL(req.url);
+    const { pathname, searchParams } = new URL(req.url);
+    if (pathname === '/') return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL(searchParams.has('r') ? '/view' : '/', req.url), req)));
     if (pathname === '/ws') {
       if (req.headers.get('upgrade') !== 'websocket') return new Response('butuh websocket', { status: 426 });
-      // ponytail: satu Durable Object untuk semua ruang, cukup untuk ribuan koneksi.
-      // Kalau ramai, pecah per ruang dengan menaruh kode ruang di URL /ws?r=... lalu idFromName(r).
       return env.SIGNAL.get(env.SIGNAL.idFromName('global')).fetch(req);
     }
     if (pathname === '/config') {
@@ -21,8 +24,6 @@ export default {
   },
 };
 
-// ponytail: tanpa Hibernation API, jadi DO tetap hidup selama ada koneksi (masuk kuota durasi DO).
-// Pindah ke ctx.acceptWebSocket + serializeAttachment kalau tagihan durasi mulai terasa.
 export class Signal extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);

@@ -21,7 +21,8 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 ## Cara kerjanya
 
 - Server cuma jadi "mak comblang" (signaling lewat WebSocket). Video **tidak lewat server**, tapi langsung dari pembagi ke penonton lewat WebRTC (peer-to-peer). Jadi server bisa VPS paling kecil.
-- Halaman web cuma satu file, sekitar 7 KB setelah dikompres (brotli/gzip + ETag), jadi cepat dibuka walau sinyal jelek.
+- Bisa di-install sebagai aplikasi (PWA) di desktop, tablet, dan HP. Di Chrome/Edge pakai tombol Install app di beranda, di iPhone/iPad lewat Share lalu Add to Home Screen.
+- Halaman web kecil, sekitar 8,6 KB untuk penonton dan 9 KB untuk pengirim setelah minify + brotli, jadi cepat dibuka walau sinyal jelek. Penonton hanya mengunduh kode penonton.
 - Topologi mesh, artinya pembagi mengirim satu aliran ke tiap penonton. Cocok untuk kelas kecil atau rapat sampai sekitar 10 orang.
 
 ## Mic dan kamera
@@ -132,7 +133,7 @@ location / {
 
 ## Deploy ke Cloudflare Workers
 
-Alternatif tanpa VPS. HTTPS langsung beres, dan paket gratis Workers sudah cukup untuk pemakaian kecil. `index.html` disajikan sebagai aset statis, sedangkan `/config` dan signaling `/ws` ditangani [worker.js](worker.js) lewat satu Durable Object. Video tetap peer-to-peer, tidak lewat Cloudflare.
+Alternatif tanpa VPS. HTTPS langsung beres, dan paket gratis Workers sudah cukup untuk pemakaian kecil. Halaman hasil `npm run build` (folder `dist/`, dibangun otomatis oleh wrangler) disajikan sebagai aset statis, sedangkan `/config` dan signaling `/ws` ditangani [worker.js](worker.js) lewat satu Durable Object. Video tetap peer-to-peer, tidak lewat Cloudflare.
 
 ```bash
 npm install

@@ -35,18 +35,16 @@ const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH 
   await host.select('#c1', 'motion'); await host.select('#q1', 'jernih'); await sleep(8000);
   console.log('jernih/motion v1:', await stat(v1));
 
-  // Simulasi host putus dari server signaling (bukan berhenti): video harus tetap jalan
   await host.evaluate(() => ws && ws.close());
   await sleep(6000);
   console.log('after host ws blip v1:', await stat(v1), '| host:', await host.$eval('#hstate', e => e.textContent), await host.$eval('#count', e => e.textContent));
 
-  await v2.click('#leave'); await sleep(1500);
+  await v2.$eval('#leave', e => e.click()); await sleep(1500);
   console.log('after v2 leave host:', await host.$eval('#count', e => e.textContent));
 
   await host.click('#stopBtn'); await sleep(1500);
   console.log('after stop v1 msg:', await v1.$eval('#msg', e => e.textContent));
 
-  // Host mulai lagi di ruang baru; penonton baru via kode
   await host.click('#startBtn');
   await host.waitForFunction(() => document.getElementById('link').value.includes('?r='));
   const code = (await host.$eval('#link', e => e.value)).split('r=')[1];
