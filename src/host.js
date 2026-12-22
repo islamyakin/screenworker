@@ -309,6 +309,7 @@ function updateCount() {
 
 function renderHostTiles() {
   renderTiles($('htiles'), [...selfTile(), ...sources().filter((s) => s.key !== 'host')]);
+  placeTiles();
 }
 
 function renderVList() {
@@ -413,7 +414,8 @@ async function copyLink(btn, label) {
 }
 $('copy').onclick = () => copyLink($('copy'), 'Copy');
 $('invite').onclick = () => copyLink($('invite'), 'Copy link');
-$('hstat').onclick = () => { $('hinfo').hidden = !$('hinfo').hidden; renderVList(); };
+$('hstat').onclick = () => { $('hinfo').hidden = !$('hinfo').hidden; renderVList(); showBar(); };
+initRoom({ root: 'host', bar: 'hbar', tiles: 'htiles', info: 'hinfo', fs: 'hfs', video: 'preview' });
 $('togglePrev').onclick = () => {
   const v = $('preview');
   v.hidden = !v.hidden;

@@ -294,61 +294,6 @@ function leaveView() {
   location.href = '/';
 }
 
-let tilePos = (() => { try { return JSON.parse(store.get('tp', '')) || { x: 1, y: 0 }; } catch { return { x: 1, y: 0 }; } })();
-
-const capHeight = () => $('view').querySelector('.cap').offsetHeight;
-function tileRoom(box) {
-  return {
-    w: Math.max(0, $('view').clientWidth - box.offsetWidth - 2 * TILE_M),
-    h: Math.max(0, $('view').clientHeight - box.offsetHeight - capHeight() - TILE_M - $('bar').offsetHeight),
-  };
-}
-function placeTiles() {
-  const box = $('vtiles'), r = tileRoom(box);
-  box.style.left = TILE_M + tilePos.x * r.w + 'px';
-  box.style.top = capHeight() + TILE_M + tilePos.y * r.h + 'px';
-}
-function enableTileDrag() {
-  const box = $('vtiles'), clamp = (v) => Math.min(1, Math.max(0, v));
-  let grab = null;
-  box.addEventListener('pointerdown', (e) => {
-    if (!isImmersive()) return;
-    grab = { x: e.clientX - box.offsetLeft, y: e.clientY - box.offsetTop };
-    box.setPointerCapture(e.pointerId);
-    box.style.cursor = 'grabbing';
-  });
-  box.addEventListener('pointermove', (e) => {
-    if (!grab) return;
-    const r = tileRoom(box);
-    tilePos = { x: r.w ? clamp((e.clientX - grab.x - TILE_M) / r.w) : 0, y: r.h ? clamp((e.clientY - grab.y - capHeight() - TILE_M) / r.h) : 0 };
-    placeTiles();
-  });
-  const drop = () => {
-    if (!grab) return;
-    grab = null;
-    box.style.cursor = '';
-    store.set('tp', JSON.stringify(tilePos));
-  };
-  box.addEventListener('pointerup', drop);
-  box.addEventListener('pointercancel', drop);
-  addEventListener('resize', placeTiles);
-}
-
-let barTimer = 0;
-const isImmersive = () => $('view').classList.contains('immersive');
-function showBar() {
-  $('view').classList.remove('idle');
-  clearTimeout(barTimer);
-  barTimer = setTimeout(() => { if ($('msg').hidden && $('vinfo').hidden) $('view').classList.add('idle'); }, 3000);
-}
-function onViewTap(e) {
-  if (!isImmersive()) return;
-  if (e.target.closest('#bar, #vinfo, #vtiles, .cap')) return showBar();
-  if (!$('view').classList.contains('idle') && $('msg').hidden) {
-    clearTimeout(barTimer); $('vinfo').hidden = true; $('view').classList.add('idle');
-  } else showBar();
-}
-
 $('vq').value = vq;
 $('vq').onchange = () => setViewerQuality($('vq').value);
 $('stat').onclick = () => {
@@ -358,23 +303,7 @@ $('stat').onclick = () => {
 };
 $('unmute').onclick = unmuteAll;
 $('leave').onclick = leaveView;
-$('fs').onclick = () => {
-  const el = $('view'), v = $('remote');
-  if (document.fullscreenElement) document.exitFullscreen();
-  else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-  else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
-};
-document.addEventListener('fullscreenchange', () => {
-  const on = document.fullscreenElement === $('view');
-  $('view').classList.toggle('immersive', on);
-  $('fs').textContent = on ? 'Exit full screen' : 'Full screen';
-  placeTiles();
-  showBar();
-});
-$('view').addEventListener('click', onViewTap);
-$('view').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showBar(); });
-addEventListener('keydown', showBar);
-enableTileDrag();
+initRoom({ root: 'view', bar: 'bar', tiles: 'vtiles', info: 'vinfo', msg: 'msg', fs: 'fs', video: 'remote' });
 document.addEventListener('visibilitychange', () => {
   if (vpc) signal('host', { pause: document.hidden && !document.pictureInPictureElement });
 });
