@@ -109,6 +109,35 @@ location / {
 }
 ```
 
+## Deploy ke Cloudflare Workers
+
+Alternatif tanpa VPS. HTTPS langsung beres, dan paket gratis Workers sudah cukup untuk pemakaian kecil. `index.html` disajikan sebagai aset statis, sedangkan `/config` dan signaling `/ws` ditangani [worker.js](worker.js) lewat satu Durable Object. Video tetap peer-to-peer, tidak lewat Cloudflare.
+
+```bash
+npm install
+npm run cf:dev       # coba di lokal, http://localhost:8787
+npx wrangler login   # sekali saja
+npm run deploy
+```
+
+Bisa juga deploy otomatis dari GitHub. Buka worker-nya di dashboard Cloudflare, masuk ke Settings lalu Builds, sambungkan ke repo ini, dan isi deploy command `npx wrangler deploy`. Setelah itu tiap push ke `main` langsung ter-deploy.
+
+Nama worker diatur di `name` pada [wrangler.toml](wrangler.toml), dan harus sama dengan nama worker di dashboard. Kalau beda, deploy akan membuat worker baru dengan URL lain.
+
+Env diatur di `[vars]` pada `wrangler.toml` (`MAX_VIEWERS`, `STUN_URLS`, `TURN_URLS`, `TURN_USER`). Yang rahasia jangan ditulis di file, simpan sebagai secret
+
+```bash
+npx wrangler secret put TURN_SECRET
+```
+
+Bedanya dengan versi Node
+- Kompresi brotli/gzip, ETag, dan HTTPS diurus Cloudflare
+- Semua ruang ada di satu Durable Object. Ini cukup untuk ribuan koneksi, dan kalau ramai bisa dipecah satu Durable Object per ruang
+- Belum ada ping berkala ke klien, jadi koneksi yang mati diam-diam (misalnya HP pindah jaringan) baru dibuang setelah Cloudflare menutupnya
+- `PORT` tidak dipakai
+
+Kalau di konsol browser muncul `WebSocket connection to 'wss://…/ws' failed` dan `/healthz` membalas 404, berarti yang ter-deploy baru `index.html`, tanpa `worker.js`. Deploy ulang lewat `npm run deploy`.
+
 ## Batasan dan langkah berikutnya
 
 - **Lebih dari ~10 penonton** sebaiknya ganti mesh ke SFU (LiveKit atau mediasoup). Pembagi cukup upload sekali, server yang menggandakan. Dengan simulcast/SVC, penonton yang sinyalnya jelek bisa dapat lapisan kualitas lebih rendah tanpa menurunkan kualitas penonton lain.

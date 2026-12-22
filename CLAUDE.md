@@ -10,9 +10,12 @@ Bahasa UI dan dokumentasi adalah bahasa Indonesia yang santai dan natural. Hinda
 
 ```
 server.js            server HTTP + signaling WebSocket (Node, satu dependency: ws)
+worker.js            versi Cloudflare Workers dari server.js (signaling di satu Durable Object)
+wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang wandering-rain-0937)
+public/_headers      header keamanan untuk Static Assets Cloudflare
 public/index.html    seluruh frontend dalam satu file (HTML + CSS + JS, tanpa build step)
 tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless
-README.md            panduan pakai, deploy, TURN, nginx
+README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
 
@@ -23,7 +26,13 @@ npm install
 npm start                       # http://localhost:8080
 npm run test:e2e                # server harus sudah jalan di BASE_URL (default http://localhost:8080)
 CHROME_PATH=/path/ke/chrome BASE_URL=http://localhost:8090 npm run test:e2e
+npm run cf:dev                  # versi Workers di lokal, http://localhost:8787
+npm run deploy                  # deploy ke Cloudflare (butuh wrangler login)
 ```
+
+Logika signaling ada di dua tempat, `server.js` dan `worker.js`. Kalau protokol diubah, ubah keduanya. Tes e2e bisa diarahkan ke salah satunya lewat `BASE_URL`.
+
+Repo GitHub ada di `islamyakin/screenworker` (branch `main`).
 
 Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia` di secure context.
 
@@ -34,7 +43,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Hanya host yang membuat offer. Penonton selalu menjawab, jadi tidak perlu "perfect negotiation".
 - Kompresi dan pemecahan paket tidak dikerjakan manual. Encoder WebRTC (VP9) yang mengompres, RTP yang memecah paket, dan congestion control bawaan yang menyesuaikan kualitas.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
-- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Ukurannya sekitar 7 KB lewat kabel.
+- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Ukurannya sekitar 7 KB lewat kabel. Di Cloudflare, kompresi dan ETag diurus Static Assets.
 
 ### Protokol signaling (JSON lewat WebSocket `/ws`)
 
@@ -56,7 +65,7 @@ Isi `data` di signal
 - `{pause:true|false}` penonton menyembunyikan/menampilkan tab, lalu host mematikan encoding untuk penonton itu (`encodings[0].active`)
 - `{mode}` host mengganti jenis isi di tengah jalan
 
-Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 64 KB.
+Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 64 KB. Versi Workers belum punya heartbeat, dan pesan di atas 64 KB ditolak dengan menutup koneksi.
 
 ## Preset kualitas
 
@@ -105,6 +114,7 @@ Catatan tes. Di headless, tab di belakang dianggap `document.hidden`, jadi fitur
 
 - Pindah dari mesh ke SFU (LiveKit atau mediasoup) kalau penonton lebih dari sekitar 10, sekaligus pakai simulcast/SVC supaya penonton bersinyal jelek dapat lapisan lebih rendah
 - Kualitas per penonton (di mesh sebenarnya bisa, karena tiap penonton punya koneksi sendiri)
-- Port server signaling ke Go (satu binary), Bun/Deno (kode hampir sama), Rails Action Cable, atau Cloudflare Workers + Durable Objects. Frontend tidak perlu diubah
+- Port server signaling ke Go (satu binary), Bun/Deno (kode hampir sama), atau Rails Action Cable. Frontend tidak perlu diubah. Versi Cloudflare Workers sudah ada di `worker.js`
+- Versi Workers bisa dipecah jadi satu Durable Object per ruang (taruh kode ruang di URL `/ws`) dan memakai Hibernation API supaya durasi DO tidak terus ditagih
 - Pasang coturn untuk produksi, karena sekitar 10–20% pengguna (symmetric NAT, CGNAT operator seluler, jaringan kampus/kantor) tidak bisa hole punching lewat STUN saja
 - Berbagi layar dari HP belum didukung kebanyakan browser mobile. Menonton dari HP sudah bisa
