@@ -126,10 +126,9 @@ Nama worker diatur di `name` pada [wrangler.toml](wrangler.toml), dan harus sama
 
 TURN paling gampang pakai layanan TURN Cloudflare sendiri. Tanpa TURN, penonton yang pakai data seluler biasanya macet di "Menyambungkan…". Caranya
 1. Di dashboard Cloudflare, buka Realtime lalu TURN Server, dan buat TURN key. Catat key ID dan API token-nya (token cuma ditampilkan sekali)
-2. Simpan keduanya sebagai secret
+2. Isi key ID di `CF_TURN_KEY_ID` pada `[vars]` di `wrangler.toml` (bukan rahasia). API token-nya simpan sebagai secret
 
 ```bash
-npx wrangler secret put CF_TURN_KEY_ID
 npx wrangler secret put CF_TURN_KEY_API_TOKEN
 ```
 
