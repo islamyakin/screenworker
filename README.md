@@ -31,7 +31,8 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 | Preset bitrate yang dikunci (Hemat 150 kbps, Normal 400 kbps, Jernih 1 Mbps) | Pemakaian data bisa diprediksi |
 | fps rendah (5/10/15) | Slide dan dokumen tidak butuh 30 fps |
 | `contentHint = "text"` + `maintain-resolution` | Saat jaringan drop, yang turun fps-nya, teks tetap tajam |
-| Prioritas codec VP9 (lalu AV1, VP8, H264) | VP9 punya mode screen content, efisien untuk teks |
+| Prioritas codec AV1 (lalu VP9, VP8, H264) | AV1 paling hemat bandwidth dan punya alat khusus isi layar. Penonton yang tidak bisa AV1 otomatis dapat VP9 |
+| Bitrate awal dinaikkan (`x-google-start-bitrate`) | Gambar langsung 720p/1080p sejak detik pertama, bukan mulai dari 180p |
 | Jeda otomatis | Kalau penonton pindah tab, pembagi berhenti mengirim ke dia |
 | Pratinjau bisa dimatikan | CPU laptop pembagi lebih ringan |
 | Audio mati secara default | Kalau dinyalakan, Opus dibatasi 32 kbps |

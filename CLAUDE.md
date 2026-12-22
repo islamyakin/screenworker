@@ -41,7 +41,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Video mengalir peer-to-peer lewat WebRTC dan **tidak lewat server**. Server hanya signaling (meneruskan offer/answer/ICE) dan menyajikan `index.html`.
 - Topologi mesh, host membuat satu `RTCPeerConnection` per penonton. Upload host = bitrate × jumlah penonton. Batas default `MAX_VIEWERS=12`.
 - Hanya host yang membuat offer. Penonton selalu menjawab, jadi tidak perlu "perfect negotiation".
-- Kompresi dan pemecahan paket tidak dikerjakan manual. Encoder WebRTC (VP9) yang mengompres, RTP yang memecah paket, dan congestion control bawaan yang menyesuaikan kualitas.
+- Kompresi dan pemecahan paket tidak dikerjakan manual. Encoder WebRTC (AV1, atau VP9 kalau penonton tidak bisa AV1) yang mengompres, RTP yang memecah paket, dan congestion control bawaan yang menyesuaikan kualitas.
 - Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. Penonton HP data seluler terbukti macet di "Menyambungkan…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
 - Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Ukurannya sekitar 7 KB lewat kabel. Di Cloudflare, kompresi dan ETag diurus Static Assets.
@@ -84,7 +84,9 @@ Cara preset diterapkan
 - `track.applyConstraints({frameRate})` supaya capture juga ikut turun dan CPU lebih ringan
 - `contentHint` `text` atau `motion` pada track video, `speech` atau `music` pada track audio
 - `degradationPreference` `maintain-resolution` (text) atau `maintain-framerate` (motion). Kalau browser menolak, `setParameters` diulang tanpa properti itu
-- Prioritas codec lewat `setCodecPreferences` dengan urutan VP9, AV1, VP8, H264
+- Prioritas codec lewat `setCodecPreferences` dengan urutan AV1, VP9, VP8, H264. AV1 paling hemat bandwidth tapi paling berat di CPU, dan pemiliknya memilih HD + hemat bandwidth di atas CPU
+- Host menambahkan `x-google-start-bitrate` (80% bitrate preset) ke `a=fmtp` video di answer penonton sebelum `setRemoteDescription`, lalu memanggil `applyParams` lagi. Tanpa ini WebRTC mulai dari ~300 kbps dan gambar 180p selama ~10 detik pertama. Kalau browser menolak SDP itu, answer asli dipakai
+- Diuji dan dibuang: `degradationPreference: 'balanced'` di mode motion malah tertahan di 180–240p 10 fps
 - Capture diminta `frameRate max 30, height max 1080`. Di mode motion ditambah `displaySurface:'browser'` supaya pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge), dan checkbox audio otomatis tercentang
 - Di sisi penonton mode motion, `receiver.jitterBufferTarget = 600` ms supaya lebih mulus di sinyal naik-turun. Di mode text dikembalikan ke `null`
 

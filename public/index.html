@@ -201,11 +201,12 @@ function scaleFor(p) {
 }
 
 function preferCodecs(tr) {
-  // VP9 punya mode screen-content yang efisien untuk teks; fallback ke yang lain.
+  // AV1 paling hemat bandwidth (dan punya alat khusus isi layar untuk teks), tapi berat di CPU.
+  // Penonton yang tidak bisa AV1 otomatis turun ke VP9, VP8, atau H264.
   try {
     if (!tr.setCodecPreferences || !RTCRtpReceiver.getCapabilities) return;
     const caps = RTCRtpReceiver.getCapabilities('video');
-    const order = ['video/VP9', 'video/AV1', 'video/VP8', 'video/H264'];
+    const order = ['video/AV1', 'video/VP9', 'video/VP8', 'video/H264'];
     const rank = (c) => { const i = order.indexOf(c.mimeType); return i < 0 ? 99 : i; };
     tr.setCodecPreferences([...caps.codecs].sort((a, b) => rank(a) - rank(b)));
   } catch (e) { console.warn('codec pref', e); }
@@ -265,6 +266,15 @@ function closePeer(id) {
   updateCount();
 }
 
+// WebRTC mulai dari ~300 kbps lalu naik pelan, jadi ~10 detik pertama gambarnya kecil (180p).
+// x-google-start-bitrate (Chrome/Edge) membuat encoder langsung mulai dekat batas preset.
+function withStartBitrate(sdp) {
+  const kbps = Math.round(preset().bitrate * 0.8 / 1000);
+  return sdp.split('\r\nm=').map((sec) => sec.startsWith('video')
+    ? sec.replace(/a=fmtp:(\d+) (?!apt=)([^\r\n]+)/g, `a=fmtp:$1 $2;x-google-start-bitrate=${kbps}`)
+    : sec).join('\r\nm=');
+}
+
 async function onHostMsg(m) {
   if (m.t === 'hosted') {
     setHostState('Sedang berbagi', 'on');
@@ -286,7 +296,9 @@ async function onHostMsg(m) {
     if (typeof d.pause === 'boolean') { p.paused = d.pause; return applyParams(p); }
     if (d.sdp && d.sdp.type === 'answer') {
       try {
-        await p.pc.setRemoteDescription(d.sdp);
+        try { await p.pc.setRemoteDescription({ type: 'answer', sdp: withStartBitrate(d.sdp.sdp) }); }
+        catch { await p.pc.setRemoteDescription(d.sdp); } // browser yang menolak parameter tambahan
+        await applyParams(p); // pastikan batas bitrate preset tetap terpasang setelah answer
         for (const c of p.pending) p.pc.addIceCandidate(c).catch(() => {});
         p.pending = [];
       } catch (e) { console.warn('answer', e); }
