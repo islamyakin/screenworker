@@ -1,0 +1,122 @@
+const puppeteer = require('puppeteer-core');
+const URL = process.env.BASE_URL || 'http://localhost:8080/';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 30000,
+  args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'GAGAL') + ' ' + msg); if (!cond) process.exitCode = 1; };
+const waitFor = async (fn, ms = 20000) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (await fn().catch(() => false)) return Date.now() - t0; await sleep(250); }
+  return -1;
+};
+const text = (pg, sel) => pg.$eval(sel, (e) => e.textContent);
+const together = (pg) => waitFor(async () => (await text(pg, '#rstate')) === 'Together');
+const stub = () => {
+  if (!navigator.mediaDevices) return;
+  navigator.mediaDevices.getDisplayMedia = async () => {
+    const c = document.createElement('canvas'); c.width = 1920; c.height = 1080;
+    const g = c.getContext('2d'); let i = 0;
+    setInterval(() => { g.fillStyle = `hsl(${i++ % 360},60%,40%)`; g.fillRect(0, 0, 1920, 1080); g.fillStyle = '#fff'; g.font = '120px sans-serif'; g.fillText('FILM ' + i, 200 + (i * 7) % 1200, 540); }, 33);
+    const s = c.captureStream(30);
+    const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination();
+    o.connect(d); o.start();
+    s.addTrack(d.stream.getAudioTracks()[0]);
+    return s;
+  };
+};
+const sendBps = (pg) => pg.evaluate(() => tr(T_SCR).sender.getParameters().encodings[0].maxBitrate);
+const inHeight = (pg) => pg.$eval('#screenv', (v) => v.videoHeight);
+const screenAudioBytes = (pg) => pg.evaluate(async () => {
+  let n = 0;
+  (await pc.getStats()).forEach((r) => { if (r.type === 'inbound-rtp' && r.mid === tr(T_SCA).mid) n = r.bytesReceived; });
+  return n;
+});
+
+(async () => {
+  const bs = await Promise.all([launch(), launch(), launch()]);
+  const [a, b, c] = await Promise.all(bs.map(async (x) => (await x.pages())[0]));
+  for (const p of [a, b, c]) { await p.evaluateOnNewDocument(stub); p.on('pageerror', (e) => ok(false, 'error di halaman: ' + e.message)); }
+
+  await a.goto(URL);
+  ok(await a.$eval('.top .wm svg path', (e) => e.getAttribute('d').length > 100), 'wordmark pixel KINO tergambar');
+  ok(await a.$eval('#demoCv', (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) return true; return false; }), 'panggung demo menggambar avatar pixel');
+  ok((await a.$$('#cards .mcard')).length === 3, 'kartu Duet Time, Duet Studio, dan Nobar tampil');
+  await a.$eval('#demo [data-scene=nobar]', (e) => e.click());
+  ok(await a.$eval('#joinForm [data-room=nobar]', (e) => e.getAttribute('aria-checked') === 'true') && (await text(a, '#goLbl')) === 'Start Nobar', 'tab demo Nobar ikut memilih ruang Nobar di form');
+  ok(await a.evaluate(() => getComputedStyle(document.getElementById('home')).backgroundColor === 'rgb(10, 10, 10)'), 'beranda bawaannya gelap seperti desain');
+  await a.click('.theme');
+  ok(await a.evaluate(() => document.getElementById('home').dataset.surface === 'sodium'), 'mode terang mengubah beranda jadi pink');
+  await a.click('.theme');
+  await a.$eval('#code', (e) => { e.value = 'x'; });
+  await a.click('#joinForm .pri');
+  ok(!(await a.$eval('#homeErr', (e) => e.hidden)) && a.url() === URL, 'kode salah ditolak di beranda');
+
+  await a.type('#name', 'Raka');
+  await a.click('#rnd');
+  const code = await a.$eval('#code', (e) => e.value);
+  await a.click('#joinForm .pri');
+  ok(await waitFor(async () => (await text(a, '#rstate')).startsWith('Waiting for your partner')) >= 0, 'A masuk Nobar dan menunggu pasangan: ' + a.url());
+  ok((await text(a, '#roomBtn')) === 'Room ' + code.toUpperCase(), 'tombol header menunjukkan kode ruang');
+
+  await b.goto(URL);
+  await b.type('#name', 'Nadia');
+  await b.$eval('#code', (e) => { e.value = ''; });
+  await b.type('#code', code.toUpperCase());
+  await b.$eval('#joinForm [data-room=nobar]', (e) => e.click());
+  await b.click('#joinForm .pri');
+  const t1 = await together(a), t2 = await together(b);
+  ok(t1 >= 0 && t2 >= 0, `kode huruf besar tetap masuk ruang yang sama, keduanya tersambung (${t1} ms, ${t2} ms)`);
+  ok(await waitFor(async () => (await text(a, '#rtitle')) === 'Nobar · Raka & Nadia' && (await text(b, '#rtitle')) === 'Nobar · Nadia & Raka', 5000) >= 0, 'nama saling terkirim: ' + await text(b, '#rtitle'));
+
+  await b.click('#nbar .media[data-k=video]');
+  ok(await waitFor(() => a.$eval('.tile.you', (e) => !e.classList.contains('off')) .then(async (x) => x && await a.$eval('#ptile', (v) => v.videoWidth > 0)), 8000) >= 0, 'kamera B tampil di kotak A');
+  ok((await text(a, '.tile.you .who')) === 'Nadia · mic off', 'label pasangan menunjukkan mic mati');
+
+  await a.select('#q1', 'normal');
+  await a.click('#shareBtn');
+  ok(await waitFor(() => b.$eval('#screenv', (v) => v.videoWidth > 0), 15000) >= 0, 'layar A tampil di B');
+  ok((await text(b, '#sstate')) === 'Raka is sharing' && (await text(a, '#sstate')) === "You're sharing", 'status siapa yang berbagi benar');
+  ok(await waitFor(async () => (await screenAudioBytes(b)) > 2000, 8000) >= 0, 'suara tab A sampai ke B');
+  ok(await waitFor(async () => / · \d+p · \d+ fps/.test(await text(b, '#stat')), 10000) >= 0, 'B melihat kualitas: ' + await text(b, '#stat'));
+  ok(await waitFor(async () => (await text(a, '#stat')).includes('partner gets'), 10000) >= 0, 'A melihat yang diterima B: ' + await text(a, '#stat'));
+  ok(await waitFor(async () => (await a.evaluate(() => hist.length)) >= 2 && (await b.evaluate(() => hist.length)) >= 2, 8000) >= 0, 'histogram lag terisi di kedua sisi');
+  ok(await waitFor(async () => (await inHeight(b)) === 720, 20000) >= 0, 'Normal dikirim 720p: ' + await inHeight(b));
+
+  await a.select('#q1', 'hemat');
+  ok(await waitFor(async () => (await sendBps(a)) === 500e3 && (await inHeight(b)) <= 480, 20000) >= 0, `A pilih Saver, B menerima ${await inHeight(b)}p dengan batas ${await sendBps(a)} bps`);
+  await a.select('#q1', 'jernih');
+  await b.select('#vq', 'hemat');
+  ok(await waitFor(async () => (await sendBps(a)) === 500e3, 8000) >= 0, 'pilihan Saver dari B membatasi kiriman A walau A pilih Sharp');
+  await b.select('#vq', 'auto');
+  ok(await waitFor(async () => (await sendBps(a)) === 2.5e6, 8000) >= 0, 'B kembali Auto, A mengirim Sharp lagi');
+
+  await a.evaluate(() => { document.getElementById('nobar').classList.add('immersive'); showBar(); });
+  await a.$eval('#screenv', (e) => e.click());
+  ok(await a.$eval('#nobar', (e) => e.classList.contains('idle')), 'layar penuh: ketuk video menyembunyikan bar');
+  await a.$eval('#screenv', (e) => e.click());
+  ok(await a.$eval('#nobar', (e) => !e.classList.contains('idle')), 'layar penuh: ketuk lagi memunculkan bar');
+  await a.evaluate(() => document.getElementById('nobar').classList.remove('immersive'));
+
+  await b.evaluate(() => startShare());
+  ok(await waitFor(async () => (await a.evaluate(() => !screen)) && await a.$eval('#screenv', (v) => v.videoWidth > 0) && (await text(a, '#sstate')) === 'Nadia is sharing', 15000) >= 0, 'B berbagi, berbagi A berhenti otomatis dan A melihat layar B');
+  await b.click('#shareBtn');
+  ok(await waitFor(async () => !(await a.$eval('#smsg', (e) => e.hidden)) && (await text(a, '#sstate')) === 'Nothing on screen', 8000) >= 0, 'B berhenti, layar kembali kosong');
+
+  await c.goto(URL + '?r=' + code);
+  ok(c.url() === URL + '?d=' + code, 'link lama ?r= diarahkan ke ruang yang sama: ' + c.url());
+  ok(await waitFor(async () => (await text(c, '#rstate')) === 'This room already has two people.', 10000) >= 0, 'orang ketiga ditolak: ' + await text(c, '#rstate'));
+  ok((await text(a, '#rstate')) === 'Together' && (await text(b, '#rstate')) === 'Together', 'pasangan tetap tersambung');
+
+  await a.click('.nav a[data-go=home]');
+  ok(!(await a.$eval('#home', (e) => e.hidden)) && (await text(b, '#rstate')) === 'Together', 'A ke beranda, ruang tetap tersambung');
+  await a.click('#roomBtn');
+  ok(!(await a.$eval('#nobar', (e) => e.hidden)), 'tombol Room membawa A kembali ke ruang');
+
+  await a.click('#nbar .leave');
+  ok(a.url() === URL && await waitFor(async () => (await text(b, '#rstate')).startsWith('Waiting for your partner'), 10000) >= 0, 'A keluar, B menunggu');
+  await a.goto(URL + '?d=' + code);
+  ok((await together(a)) >= 0 && (await together(b)) >= 0, 'A kembali lewat link dan tersambung lagi');
+
+  for (const x of bs) { await Promise.race([x.close(), sleep(10000)]); try { x.process().kill('SIGKILL'); } catch {} }
+  process.exit(process.exitCode || 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -22,18 +22,15 @@ const page = (file) => minify(inline(read(file)), {
   useShortDoctype: true,
 });
 
-async function build() {
-  return { host: await page('index.html'), view: await page('view.html'), duet: await page('duet.html') };
-}
+const build = () => page('index.html');
 
 if (require.main === module) {
-  build().then(({ host, view, duet }) => {
+  build().then((html) => {
+    fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(OUT, { recursive: true });
-    fs.writeFileSync(path.join(OUT, 'index.html'), host);
-    fs.writeFileSync(path.join(OUT, 'view.html'), view);
-    fs.writeFileSync(path.join(OUT, 'duet.html'), duet);
+    fs.writeFileSync(path.join(OUT, 'index.html'), html);
     for (const f of ['_headers', ...FILES]) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
-    console.log(`dist/index.html ${host.length} B, dist/view.html ${view.length} B, dist/duet.html ${duet.length} B`);
+    console.log(`dist/index.html ${html.length} B`);
   });
 }
 

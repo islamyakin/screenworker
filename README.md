@@ -1,6 +1,13 @@
 # Kino
 
-Berbagi layar yang ringan buat internet pas-pasan. Satu orang membagikan layar, yang lain cukup buka link. Tanpa akun, tanpa instal.
+Ruang berdua buat nonton bareng dan video call dari kota yang beda. Buka web-nya, isi nama dan kode ruang, kirim kodenya ke pasangan. Tanpa akun, tanpa instal.
+
+Isinya tiga tab di satu ruang
+- **Nobar** salah satu dari kalian membagikan layar (misalnya tab vidio.com), yang lain menonton, sambil kamera dan mic nyala
+- **Duet Time** video call layar penuh ala FaceTime, dengan kamera kecil (PiP), Split 50/50, reaksi, dan Live Photo
+- **Duet Studio** kalian berdua dalam satu bingkai, dengan latar pilihan dan mode Same scene
+
+Pindah tab, ke beranda, lalu balik lagi tidak memutus sambungan. Tampilannya mengikuti desain Kino (gaya pixel RASTER/27, pink sodium dan hitam).
 
 ## Cara jalanin
 
@@ -9,7 +16,7 @@ npm install
 npm start            # http://localhost:8080
 ```
 
-Atau pakai Docker:
+Atau pakai Docker
 
 ```bash
 docker build -t kino .
@@ -20,79 +27,48 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 
 ## Cara kerjanya
 
-- Server cuma jadi "mak comblang" (signaling lewat WebSocket). Video **tidak lewat server**, tapi langsung dari pembagi ke penonton lewat WebRTC (peer-to-peer). Jadi server bisa VPS paling kecil.
+- Server cuma jadi "mak comblang" (signaling lewat WebSocket). Video **tidak lewat server**, tapi langsung dari satu orang ke pasangannya lewat WebRTC (peer-to-peer). Jadi server bisa VPS paling kecil.
+- Satu ruang untuk dua orang. Orang ketiga yang membuka link atau kode yang sama akan ditolak.
+- Link ruang bentuknya `/?d=kode`. Link lama `/?r=kode` masih jalan dan diarahkan ke ruang yang sama.
 - Bisa di-install sebagai aplikasi (PWA) di desktop, tablet, dan HP. Di Chrome/Edge pakai tombol Install app di beranda, di iPhone/iPad lewat Share lalu Add to Home Screen.
-- Halaman web kecil, sekitar 8,6 KB untuk penonton dan 9 KB untuk pengirim setelah minify + brotli, jadi cepat dibuka walau sinyal jelek. Penonton hanya mengunduh kode penonton.
-- Topologi mesh, artinya pembagi mengirim satu aliran ke tiap penonton. Cocok untuk kelas kecil atau rapat sampai sekitar 10 orang.
+- Semua halaman jadi satu file, sekitar 19 KB setelah minify + gzip. Font Inter Tight dan JetBrains Mono diambil dari Google Fonts dengan `display=swap`, jadi teks langsung tampil pakai font sistem dulu.
+- Tombol (Pixel animation) di footer mematikan animasi pixel (jejak kursor, sapuan tombol, panggung demo di beranda). Bawaannya mati kalau perangkat minta reduced motion.
 
-## Mic dan kamera
+## Nobar
 
-Host dan penonton bisa menyalakan mic dan kamera seperti di Google Meet, lewat tombol **Mic** dan **Kamera**. Kamera dikirim kecil (320×240, 15 fps, maks 150 kbps) dan mic 32 kbps supaya tetap hemat.
-
-- Kamera dan mic penonton dikirim ke host, lalu host meneruskannya ke penonton lain. Artinya upload host bertambah sekitar 180 kbps per penonton untuk tiap orang yang kameranya nyala.
-- Menyalakan mic otomatis menyalakan suara orang lain juga.
-- Saat layar penuh, kotak kamera di layar penonton bisa digeser ke mana saja dengan jari atau mouse. Posisinya diingat.
-- Pakai earphone, terutama host, supaya suara video yang dibagikan tidak ikut masuk ke mic.
-- Tab penonton yang disembunyikan tetap menerima suara obrolan, hanya videonya yang dijeda.
-
-## Duet
-
-Tombol Start a duet di beranda membuat ruang khusus berdua. Kirim link-nya ke pasangan, lalu kamera kalian tampil berdampingan dalam satu bingkai. Latarnya bisa dipilih dari beberapa warna atau foto sendiri lewat tombol Background, dan pasangan melihat latar yang sama. Orang ketiga yang membuka link akan ditolak. Duet tidak butuh berbagi layar, jadi bisa dari HP.
-
-Mode Same scene (nyala dari awal, bisa dimatikan di panel Background) memotong kalian berdua dari ruangan masing-masing lalu menaruhnya berdampingan di atas latar yang sama, seperti berada di satu tempat. Pemotongannya jalan di perangkat sendiri pakai MediaPipe, modelnya diunduh sekali (sekitar 4 MB) lalu tersimpan. Kalau HP terasa berat, matikan mode ini supaya kembali ke dua kotak kamera.
+- Siapa pun dari kalian berdua bisa menekan Share screen. Kalau pasangan mulai berbagi saat kamu masih berbagi, punyamu berhenti sendiri, jadi layar yang tampil selalu satu.
+- Berbagi layar dari HP belum didukung kebanyakan browser mobile. Dari HP tetap bisa menonton.
+- Kamera dan mic tidak nyala sendiri di Nobar. Nyalakan lewat tombol Camera dan Mic. Pakai earphone supaya suara film tidak ikut masuk ke mic.
+- Suara tab diambil mentah dari sumbernya, jadi volume laptop yang kecil tidak memengaruhi yang didengar pasangan. Di Chrome/Edge, pilih tab videonya lalu centang "Bagikan audio tab".
+- Full screen membuat video mengisi layar. Bar tombol hilang sendiri setelah 3 detik dan muncul lagi saat video diketuk. Kotak kamera bisa digeser ke mana saja, posisinya diingat.
 
 ## Kualitas dan grafik lag
 
-- Host memilih kualitas untuk semua penonton. Tiap penonton juga bisa memilih sendiri lewat panel yang muncul saat tombol kualitas di bar bawah diketuk (misalnya "Normal ▾ · 1,2 Mbps · 720p · 30 fps · AV1"). Di HP tombol ini dapat baris sendiri di atas tombol lain supaya tidak terpotong. Yang dikirim ke penonton itu adalah yang lebih rendah di antara keduanya.
-- Ada tingkat **Mulus**: video 1080p sampai 60 fps (sekitar 4 Mbps), dokumen 30 fps. Butuh jaringan dan laptop host yang kuat.
-- Pilihan **Otomatis** (bawaan) mengikuti jaringan tiap penonton. Kualitas turun satu tingkat kalau video tersendat 4 detik, dan naik lagi setelah 10 detik lancar kalau bandwidth-nya cukup (atau 30 detik). Kalau host memilih Mulus, penonton yang jaringannya kuat bisa dapat 60 fps, yang lemah otomatis lebih rendah.
-- Kalau video di HP penonton macet (gambar diam), halaman memulihkannya sendiri dalam beberapa detik, termasuk pindah ke codec lain kalau decoder HP-nya bermasalah. Tidak perlu refresh.
-- Grafik batang 2 menit terakhir menunjukkan kbps yang diterima. Warnanya menunjukkan di mana lag-nya: hijau lancar, oranye di pengirim (CPU laptop host atau upload host tidak cukup), merah di penerima (HP lambat men-decode atau jaringan penonton lemah), abu-abu kalau jaringan tersendat tapi sisinya belum bisa dipastikan (misalnya cuma 1 penonton).
-- Host melihat grafik yang sama untuk tiap penonton di halaman berbagi.
+Tombol kualitas di strip atas layar (misalnya "Normal ▾ · 1,2 Mbps · 720p · 30 fps · AV1") membuka panel kualitas.
 
-## Trik hemat bandwidth yang dipakai
-
-| Trik | Efeknya |
-|---|---|
-| Preset bitrate yang dikunci (Hemat 150 kbps, Normal 400 kbps, Jernih 1 Mbps) | Pemakaian data bisa diprediksi |
-| fps rendah (5/10/15) | Slide dan dokumen tidak butuh 30 fps |
-| `contentHint = "text"` + `maintain-resolution` | Saat jaringan drop, yang turun fps-nya, teks tetap tajam |
-| Prioritas codec AV1 (lalu VP9, VP8, H264) | AV1 paling hemat bandwidth dan punya alat khusus isi layar. Penonton yang tidak bisa AV1 otomatis dapat VP9 |
-| Penonton memilih codec yang bisa di-decode hardware | HP tanpa decoder AV1 otomatis dapat VP9/H264, jadi tidak tersendat dan delay tidak menumpuk |
-| Bitrate awal dinaikkan (`x-google-start-bitrate`) | Gambar langsung 720p/1080p sejak detik pertama, bukan mulai dari 180p |
-| Jeda otomatis | Kalau penonton pindah tab, pembagi berhenti mengirim ke dia |
-| Pratinjau bisa dimatikan | CPU laptop pembagi lebih ringan |
-| Audio mati secara default | Kalau dinyalakan, Opus dibatasi 32 kbps |
-
-Hasil tes di Chrome dengan layar berisi teks penuh, mode Hemat menghasilkan 1280×720, 5 fps, VP9, sekitar 120 sampai 135 kbps per penonton, dan teksnya masih terbaca jelas.
-
-Perkiraan kuota penonton per jam
-
-- Hemat sekitar 65 MB
-- Normal sekitar 180 MB
-- Jernih sekitar 450 MB
-
-## Mode video (nonton bareng, siaran, film)
-
-Pilih "Video / gerak" sebelum mulai. Presetnya beda dari mode dokumen
-
-| Preset | Resolusi | fps | Bitrate | Kuota penonton per jam |
+| Preset | Resolusi | fps | Bitrate | Kuota per jam |
 |---|---|---|---|---|
-| Hemat | 480p | 24 | ~500 kbps | ~250 MB |
+| Saver | 480p | 24 | ~500 kbps | ~250 MB |
 | Normal | 720p | 30 | ~1,2 Mbps | ~570 MB |
-| Jernih | 1080p | 30 | ~2,5 Mbps | ~1,1 GB |
+| Sharp | 1080p | 30 | ~2,5 Mbps | ~1,1 GB |
+| Smooth | 1080p | 60 | ~4 Mbps | ~1,8 GB |
 
-Sudah termasuk audio 64 kbps. Hasil tes dengan sumber 1080p30 yang banyak gerak cocok dengan tabel (550 kbps / 1270 kbps / 2594 kbps).
+- Yang berbagi memilih batas kirimnya, yang menonton memilih yang mau diterima. Yang dikirim adalah yang lebih rendah di antara keduanya.
+- Pilihan **Auto** (bawaan) mengikuti jaringan yang menonton. Turun satu tingkat kalau video tersendat 4 detik, naik lagi setelah 10 detik lancar kalau bandwidth-nya cukup (atau 30 detik).
+- Saat jaringan turun, resolusi yang dikorbankan, fps tetap lancar.
+- Codec AV1 dulu, lalu VP9, H264, VP8. Tiap HP memilih codec yang bisa di-decode hardware-nya, jadi HP tanpa decoder AV1 otomatis dapat VP9/H264 dan tidak tersendat.
+- Kalau video macet (gambar diam), halaman memulihkannya sendiri dalam beberapa detik, termasuk pindah ke codec lain kalau decoder HP-nya bermasalah.
+- Grafik batang 2 menit terakhir menunjukkan kbps yang diterima, tampil di kedua sisi. Hijau lancar, oranye lag di pengirim (CPU laptop tidak kuat), merah lag di penerima (HP lambat men-decode), abu-abu kalau jaringan tersendat tapi sisinya belum bisa dipastikan.
 
-Yang berubah otomatis di mode video
-- Saat jaringan turun, resolusi yang dikorbankan, fps tetap lancar
-- Penonton memakai buffer ~0,6 detik supaya gambar tidak patah-patah saat sinyal naik-turun (delay sedikit, tidak masalah untuk nonton)
-- Suara ikut dicentang, dan pemilih "Tab" muncul duluan. Di Chrome/Edge, pilih tab videonya lalu centang "Bagikan audio tab"
+## Duet Time
 
-Hal yang perlu diingat
-- Buat video layar penuh di tab sumber, supaya resolusi tidak terbuang untuk menu situs
-- Upload pembagi dikali jumlah penonton. Normal dengan 3 penonton butuh sekitar 4 Mbps upload, belum termasuk download untuk nonton videonya sendiri
-- Konten yang dilindungi DRM bisa tampil hitam saat dibagikan
+Video call seperti FaceTime. Pasangan tampil penuh dan kamera sendiri di kotak kecil yang bisa dipindah pojok atau ditukar. Ada tombol Split 50/50, Mirror, Reactions (reaksi melayang di layar pasangan juga), Live Photo (foto berdua diunduh sebagai PNG), dan Share screen. Kalau kamera mati, yang tampil avatar pixel. Kamera dan mic nyala sendiri saat pertama kali membuka tab ini.
+
+## Duet Studio
+
+Kamera kalian tampil berdampingan dalam satu bingkai. Latarnya bisa dipilih dari beberapa warna atau foto sendiri lewat tombol Background, dan pasangan melihat latar yang sama.
+
+Mode Same scene (nyala dari awal, bisa dimatikan di panel Background) memotong kalian berdua dari ruangan masing-masing lalu menaruhnya berdampingan di atas latar yang sama, seperti berada di satu tempat. Pemotongannya jalan di perangkat sendiri pakai MediaPipe, modelnya diunduh sekali (sekitar 4 MB) saat Duet Studio pertama dibuka, lalu tersimpan. Kalau HP terasa berat, matikan mode ini supaya kembali ke dua kotak kamera.
 
 ## TURN server (penting untuk produksi)
 
@@ -122,7 +98,6 @@ Kalau tidak pakai secret, bisa juga `TURN_USER` dan `TURN_PASS` statis.
 | Env | Default | Keterangan |
 |---|---|---|
 | `PORT` | 8080 | Port HTTP |
-| `MAX_VIEWERS` | 12 | Batas penonton per ruang (mesh) |
 | `STUN_URLS` | `stun:stun.l.google.com:19302` | Pisahkan dengan koma |
 
 ## Contoh nginx (HTTPS + WebSocket)
@@ -152,7 +127,7 @@ Bisa juga deploy otomatis dari GitHub. Buka worker-nya di dashboard Cloudflare, 
 
 Nama worker diatur di `name` pada [wrangler.toml](wrangler.toml), dan harus sama dengan nama worker di dashboard. Kalau beda, deploy akan membuat worker baru dengan URL lain.
 
-TURN paling gampang pakai layanan TURN Cloudflare sendiri. Tanpa TURN, penonton yang pakai data seluler biasanya macet di "Menyambungkan…". Caranya
+TURN paling gampang pakai layanan TURN Cloudflare sendiri. Tanpa TURN, yang pakai data seluler biasanya macet di "Connecting…". Caranya
 1. Di dashboard Cloudflare, buka Realtime lalu TURN Server, dan buat TURN key. Catat key ID dan API token-nya (token cuma ditampilkan sekali)
 2. Isi key ID di `CF_TURN_KEY_ID` pada `[vars]` di `wrangler.toml` (bukan rahasia). API token-nya simpan sebagai secret
 
@@ -160,9 +135,9 @@ TURN paling gampang pakai layanan TURN Cloudflare sendiri. Tanpa TURN, penonton 
 npx wrangler secret put CF_TURN_KEY_API_TOKEN
 ```
 
-Setelah itu `/config` otomatis membuat kredensial TURN yang berlaku 24 jam. Kalau secret belum diisi atau API-nya gagal, `/config` kembali ke STUN saja. Gratis 1.000 GB per bulan, lalu $0,05 per GB. Yang dihitung hanya penonton yang memang lewat relay, sekitar 540 MB per jam di preset video Normal.
+Setelah itu `/config` otomatis membuat kredensial TURN yang berlaku 24 jam. Kalau secret belum diisi atau API-nya gagal, `/config` kembali ke STUN saja. Gratis 1.000 GB per bulan, lalu $0,05 per GB. Yang dihitung hanya sambungan yang memang lewat relay, sekitar 540 MB per jam di preset Normal.
 
-Env lainnya diatur di `[vars]` pada `wrangler.toml` (`MAX_VIEWERS`, `STUN_URLS`, `TURN_URLS`, `TURN_USER`). Yang rahasia jangan ditulis di file, simpan sebagai secret
+Env lainnya diatur di `[vars]` pada `wrangler.toml` (`STUN_URLS`, `TURN_URLS`, `TURN_USER`). Yang rahasia jangan ditulis di file, simpan sebagai secret
 
 ```bash
 npx wrangler secret put TURN_SECRET
@@ -178,10 +153,9 @@ Kalau di konsol browser muncul `WebSocket connection to 'wss://…/ws' failed` d
 
 ## Batasan dan langkah berikutnya
 
-- **Lebih dari ~10 penonton** sebaiknya ganti mesh ke SFU (LiveKit atau mediasoup). Pembagi cukup upload sekali, server yang menggandakan. Dengan simulcast/SVC, penonton yang sinyalnya jelek bisa dapat lapisan kualitas lebih rendah tanpa menurunkan kualitas penonton lain.
 - **Berbagi layar dari HP** belum didukung kebanyakan browser mobile. Menonton dari HP tetap bisa.
-- Kualitas saat ini sama untuk semua penonton. Di mesh sebenarnya bisa diatur per penonton, karena tiap penonton punya koneksi sendiri. Ini bisa jadi fitur lanjutan.
+- Desain Kino masih punya fitur yang menyusul bertahap, yaitu obrolan dan reaksi di Nobar, video lokal, link YouTube, photobooth di Duet Studio, dan Galeri.
 
 ## Soal WebGL/WASM
 
-Sengaja tidak dipakai untuk encoding. Encoder bawaan browser (lewat WebRTC) sudah memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat CPU dan data dibanding encoder WASM. WebGL/WASM baru berguna kalau nanti mau menambah fitur seperti crop area tertentu, blur bagian sensitif, atau upscaling di sisi penonton.
+Sengaja tidak dipakai untuk encoding. Encoder bawaan browser (lewat WebRTC) sudah memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat CPU dan data dibanding encoder WASM. WASM hanya dipakai untuk memotong orang di mode Same scene.

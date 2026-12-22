@@ -11,7 +11,7 @@ const ok = (c, m) => { console.log((c ? 'OK ' : 'GAGAL ') + m); if (!c) fail++; 
     const p = await browser.newPage();
     const cdp = await p.createCDPSession();
 
-    for (const [url, name] of [[BASE, 'pengirim'], [BASE + '?r=abc-defg', 'penonton']]) {
+    for (const [url, name] of [[BASE, 'beranda'], [BASE + '?d=abc-defg', 'ruang']]) {
       await p.goto(url);
       const scope = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => r.scope), new Promise((r) => setTimeout(() => r(null), 10000))]));
       ok(!!scope, `service worker aktif di halaman ${name}: ${scope}`);
@@ -29,9 +29,9 @@ const ok = (c, m) => { console.log((c ? 'OK ' : 'GAGAL ') + m); if (!c) fail++; 
     await p.goto(BASE); await sleep(500);
     await p.setOfflineMode(true);
     await p.reload().catch(() => {});
-    ok(await p.$('#startBtn') !== null, 'offline: halaman pengirim tetap terbuka dari cache');
-    await p.goto(BASE + '?r=abc-defg').catch(() => {});
-    ok(await p.$('#vinfo') !== null, 'offline: halaman penonton tetap terbuka dari cache');
+    ok(await p.$('#joinForm') !== null, 'offline: beranda tetap terbuka dari cache');
+    await p.goto(BASE + '?d=abc-defg').catch(() => {});
+    ok(await p.$('#nobar') !== null, 'offline: link ruang tetap terbuka dari cache');
     await p.setOfflineMode(false);
   } finally {
     await Promise.race([browser.close(), sleep(5000)]);

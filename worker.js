@@ -1,17 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createRooms, iceServers } from './signaling.js';
 
-function withSecurityHeaders(res) {
-  const out = new Response(res.body, res);
-  out.headers.set('x-content-type-options', 'nosniff');
-  out.headers.set('referrer-policy', 'no-referrer');
-  return out;
-}
-
 export default {
   async fetch(req, env) {
-    const { pathname, searchParams } = new URL(req.url);
-    if (pathname === '/') return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL(searchParams.has('d') ? '/duet' : searchParams.has('r') ? '/view' : '/', req.url), req)));
+    const { pathname } = new URL(req.url);
     if (pathname === '/ws') {
       if (req.headers.get('upgrade') !== 'websocket') return new Response('butuh websocket', { status: 426 });
       return env.SIGNAL.get(env.SIGNAL.idFromName('global')).fetch(req);

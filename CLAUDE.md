@@ -1,8 +1,8 @@
 # Kino
 
-Kino adalah webapp berbagi layar yang minimalis, mirip Google Meet tapi jauh lebih sederhana, untuk pengguna dengan internet kecil. Satu orang membagikan layar (host), yang lain menonton lewat link. Tanpa akun, tanpa instal.
+Kino adalah webapp ruang berdua untuk pasangan yang berjauhan. Satu ruang berisi dua orang, dengan tab Nobar (salah satu membagikan layar, nonton bareng sambil kamera dan mic), Duet Time (video call layar penuh ala FaceTime), dan Duet Studio (video call berdua dalam satu bingkai). Tanpa akun, tanpa instal, ringan untuk internet kecil.
 
-Pemakaian utama pemiliknya adalah berbagi tab vidio.com (video sampai 1080p) untuk nonton bareng. Sudah dicek bahwa vidio tidak tampil hitam saat dibagikan lewat Google Meet. Karena Layar memakai API capture yang sama (`getDisplayMedia`), hasilnya juga tidak hitam selama browser dan laptopnya sama.
+Pemakaian utama pemiliknya adalah berbagi tab vidio.com (video sampai 1080p) untuk nonton bareng. Sudah dicek bahwa vidio tidak tampil hitam saat dibagikan lewat Google Meet. Karena Kino memakai API capture yang sama (`getDisplayMedia`), hasilnya juga tidak hitam selama browser dan laptopnya sama.
 
 Bahasa UI aplikasi adalah bahasa Inggris. Dokumentasi (README, CLAUDE.md) tetap bahasa Indonesia yang santai dan natural. Hindari titik dua di judul dan label bullet.
 
@@ -12,20 +12,17 @@ Kode ditulis tanpa komentar (permintaan pemilik), termasuk file config. Penjelas
 
 ```
 signaling.js         logika ruang signaling + daftar ICE (STUN/TURN), dipakai server.js dan worker.js
-server.js            versi Node: HTTP (dua halaman hasil build, terkompresi) + WebSocket
-worker.js            versi Cloudflare Workers (signaling di satu Durable Object)
+server.js            versi Node: HTTP (satu halaman hasil build, terkompresi) + WebSocket
+worker.js            versi Cloudflare Workers (signaling di satu Durable Object, halaman disajikan Static Assets)
 wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang screenworker)
-build.js             menggabung src/ jadi dua halaman minify (dist/index.html pengirim, dist/view.html penonton)
-src/index.html       markup halaman pengirim (beranda + host)
-src/view.html        markup halaman penonton
-src/style.css        tampilan bersama
-src/common.js        konstanta, util, signaling, mic/kamera, grafik lag (dipakai dua halaman)
-src/host.js          logika pengirim
-src/view.js          logika penonton
-src/duet.html, src/duet.js  halaman Duet (dua kamera dalam satu bingkai, khusus berdua)
+build.js             menggabung src/ jadi satu halaman minify (dist/index.html)
+src/index.html       markup semua tampilan (header, beranda, ruang dengan tab Nobar, Duet Time, dan Duet Studio, footer)
+src/style.css        tampilan
+src/common.js        kerangka halaman: util, huruf pixel, avatar pixel, panggung demo beranda, kartu, jejak kursor, tema, animasi, navigasi, form beranda, install
+src/room.js          ruang berdua: signaling, koneksi WebRTC, mic/kamera, berbagi layar, kualitas + grafik lag, panggilan Duet Time, latar dan Same scene di Studio
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera, quality = kualitas per penonton + grafik lag, pwa = service worker + bisa di-install + offline, duet = Duet berdua)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -44,144 +41,140 @@ npm run deploy                  # deploy ke Cloudflare (butuh wrangler login)
 
 Logika signaling dan ICE ada di satu tempat, `signaling.js` (CommonJS, dibundel wrangler untuk Workers, butuh WebCrypto global jadi Node 20+). `server.js` dan `worker.js` cuma pembungkus. Tes e2e bisa diarahkan ke salah satunya lewat `BASE_URL`. `server.js` membangun dan mengompres halaman sekali saat start, jadi restart server setelah mengubah `src/` sebelum menjalankan tes.
 
-Frontend dipecah per peran. `common.js` tidak memanggil kode host/penonton langsung, tiap halaman mendaftarkan handler-nya ke objek `page` (`onMessage`, `onReconnecting`, `onMediaChange`). `/` tanpa `?r` dapat halaman pengirim, `/?r=kode` dapat halaman penonton, `/?d=kode` dapat halaman Duet. `page.cam` mengatur constraint kamera (Duet memakai 640×480). Di Workers pemilihan ini dikerjakan `worker.js` (`run_worker_first = ["/"]`, lalu `env.ASSETS.fetch`), di Node oleh `server.js`. Link lama `/?r=` tetap jalan tanpa redirect.
-
 Repo GitHub ada di `islamyakin/screenworker` (branch `main`).
 
 Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia` di secure context.
 
+## Halaman dan navigasi
+
+- Satu halaman untuk semuanya. `common.js` dan `room.js` adalah script biasa (bukan module) yang berbagi scope global, `common.js` memanggil `enterRoom`, `leaveRoom`, `onRoomView`, dan `roomCode` dari `room.js`. Navigasi pertama jalan di `DOMContentLoaded` supaya kedua script sudah dimuat.
+- URL `/` beranda, `/?d=kode#nobar`, `#time`, atau `#studio` di dalam ruang, `/?d=kode#home` beranda tapi tetap di ruang. Pindah tab, ke beranda, dan tombol back browser tidak memutus sambungan (`history.pushState` + `popstate`, fungsi `go` dan `route`). Ruang baru diputus hanya kalau kodenya berubah atau tombol Leave.
+- Link lama `/?r=kode` (dari versi berbagi ke banyak penonton) diarahkan ke `/?d=kode` dengan `replaceState`.
+- Tombol header menunjukkan "Room KODE". Di beranda tombol itu kembali ke ruang, di dalam ruang tombol itu menyalin link.
+- Workers tidak lagi memakai `run_worker_first`. Static Assets menyajikan `index.html` untuk `/` apa pun query-nya, header keamanan datang dari `_headers`, dan `worker.js` hanya mengurus `/ws`, `/config`, `/healthz`.
+
 ## Arsitektur
 
 - Video mengalir peer-to-peer lewat WebRTC dan **tidak lewat server**. Server hanya signaling (meneruskan offer/answer/ICE) dan menyajikan halaman.
-- Topologi mesh, host membuat satu `RTCPeerConnection` per penonton. Upload host = bitrate × jumlah penonton. Batas default `MAX_VIEWERS=12`.
-- Hanya host yang membuat offer. Penonton selalu menjawab, jadi tidak perlu "perfect negotiation".
-- Kompresi dan pemecahan paket tidak dikerjakan manual. Encoder WebRTC (AV1, atau VP9 kalau penonton tidak bisa AV1) yang mengompres, RTP yang memecah paket, dan congestion control bawaan yang menyesuaikan kualitas.
-- Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. Penonton HP data seluler terbukti macet di "Menyambungkan…" tanpa TURN.
+- Ruang khusus berdua (pilihan pemilik, mengikuti desain kino.zip). Versi lama satu host ke 12 penonton dengan topologi mesh sudah dihapus beserta halaman `view.html`, `host.js`, `view.js`.
+- Satu `RTCPeerConnection` per ruang dengan empat transceiver `sendrecv` dalam urutan tetap: mic, kamera, video layar, audio layar (`T_MIC`, `T_CAM`, `T_SCR`, `T_SCA`). Urutannya sama di kedua sisi karena penjawab membuat transceiver dari m-line offer. Semua ganti mic/kamera/layar cukup `replaceTrack`, tanpa negosiasi ulang.
+- DataChannel `st` dibuat pemegang ruang sebelum offer. Lewat situ yang berbagi mengirim `{hs}` (statistik pengirim) dan yang menonton mengirim `{rx}` (sampel penerima), tidak lewat server.
+- Siapa pun bisa berbagi layar. Status berbagi ikut di `me.share`. Kalau pasangan mulai berbagi saat kita masih berbagi, punya kita berhenti (`partnerState`), jadi yang tampil selalu satu layar.
+- Semua suara pasangan (mic + audio layar) diputar satu elemen `<audio id="sound">`. Semua elemen video `muted`, jadi pindah tab tidak memengaruhi suara dan hanya satu tempat yang perlu tombol Turn on sound (hanya muncul kalau `play()` ditolak dengan `NotAllowedError`).
+- Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. HP data seluler terbukti macet di "Connecting…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
-- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify, halaman pengirim sekitar 10 KB dan halaman penonton sekitar 9,6 KB lewat kabel (brotli). Di Cloudflare, kompresi dan ETag diurus Static Assets.
+- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 91 KB mentah, 28 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
+
+### Siapa memegang ruang
+
+- Ruang signaling diberi awalan `d-`. Simetris, keduanya cukup membuka kode yang sama. Siapa pun yang datang duluan mencoba `host` dengan key acak per ruang di localStorage `dk:kode`. Kalau ditolak (`in use`), dia `join`.
+- Pemegang ruang mengirim `end` saat Leave atau `pagehide`, jadi refresh atau keluar membuat pasangannya mengambil alih ruang, dan yang kembali masuk sebagai penonton.
+- Penonton mengirim `{hello: key}` saat `joined`/`host-here`. Pemegang ruang hanya menelepon `hello` dengan key pasangan yang sama, atau siapa pun kalau koneksi belum hidup. Orang ketiga dapat `{full:true}`. Ini supaya pasangan yang WebSocket-nya putus (id baru, server belum tahu id lama sudah mati) tidak dikira orang ketiga.
+- Kamera pemegang ruang selalu di kiri (`order`), jadi kedua layar menampilkan bingkai yang sama.
+- Status pasangan (`partner`) hanya dikosongkan saat pasangan benar-benar pergi (`partnerGone`), bukan saat koneksi dibuat ulang. Dulu `closePc` ikut mengosongkannya, dan nama dari offer hilang karena `answer` membuat koneksi baru setelah pesan `me` diproses.
 
 ### Protokol signaling (JSON lewat WebSocket `/ws`)
 
 Klien ke server
-- `{t:'host', room, key}` jadi host. `key` acak, disimpan di memori tab, dipakai untuk mengambil alih ruang saat host menyambung ulang. Kalau key beda, ditolak.
-- `{t:'join', room}` jadi penonton
-- `{t:'signal', to, data}` diteruskan. Host mengisi `to` dengan id penonton, penonton mengisi `to:'host'`
-- `{t:'end'}` host berhenti dengan sengaja
+- `{t:'host', room, key}` jadi pemegang ruang. Kalau key beda dengan pemegang yang masih tersambung, ditolak
+- `{t:'join', room}` masuk sebagai penonton
+- `{t:'signal', to, data}` diteruskan. Pemegang ruang mengisi `to` dengan id pasangan, penonton mengisi `to:'host'`
+- `{t:'end'}` pemegang ruang keluar dengan sengaja
 
 Server ke klien
 - `hosted {viewers:[id]}`, `joined {id, host}`, `viewer {id}`, `viewer-left {id}`, `host-here`
-- `host-left {ended}`. `ended:false` artinya host cuma putus dari signaling, dan penonton yang video P2P-nya masih jalan **tidak** diputus
+- `host-left {ended}`. `ended:false` artinya cuma putus dari signaling, dan video P2P yang masih jalan **tidak** diputus
 - `signal {from, data}`, `error {msg}`
 
 Isi `data` di signal
-- `{sdp, mode}` offer dari host (mode = `text` atau `motion`), atau `{sdp}` answer dari penonton
+- `{sdp, bg, me}` offer dari pemegang ruang, `{sdp, me}` answer
 - `{ice}` kandidat ICE, di-queue kalau remoteDescription belum ada
-- `{again:true}` penonton minta host membuat ulang koneksi (saat `failed`, atau `disconnected` lebih dari 4 detik)
-- `{pause:true|false}` penonton menyembunyikan/menampilkan tab, lalu host mematikan encoding untuk penonton itu (`encodings[0].active`)
-- `{mode}` host mengganti jenis isi di tengah jalan
-- Offer dari host juga membawa `scr` (mid transceiver layar), `up {a, v}` (mid jalur kiriman mic/kamera penonton), `who` (daftar kamera/mic peserta lain), dan `re:true` kalau itu negosiasi ulang di koneksi yang sama (penonton tidak membuat koneksi baru)
-- `{who:[{key, label, a, v, cam, mic}]}` host memperbarui daftar kamera/mic peserta lain. `a`/`v` adalah mid transceiver di koneksi penonton itu
-- `{me:{cam, mic, q}}` penonton memberi tahu host status mic/kamera dan kualitas pilihannya (`q` = hemat/normal/jernih). Dikirim juga setiap selesai menjawab offer, karena koneksi baru membuat host lupa statusnya
+- `{hello}`, `{full}`, `{again}` (minta koneksi dibuat ulang, saat `failed`, `disconnected` lebih dari 4 detik, atau decoder macet)
+- `{me:{cam, mic, share, q, name}}` status sendiri. `q` adalah tingkat kualitas yang mau diterima, `name` nama panggilan (dipotong 28 karakter, dipasang lewat `textContent`)
+- `{bg}` latar Duet Studio
 
-### Mic dan kamera (topologi bintang lewat host)
+`server.js` punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB (cukup untuk foto latar). Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi. Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Form beranda menerima kode huruf besar atau link lalu mengecilkannya.
 
-- Server tidak tahu apa-apa soal fitur ini, semuanya lewat `signal` yang sudah ada.
-- Per penonton, host membuat dua transceiver `recvonly` (jalur kiriman penonton). Penonton menjadikannya `sendonly` di answer, lalu menyalakan/mematikan mic dan kamera cukup dengan `replaceTrack`, tanpa negosiasi ulang. Penonton tetap tidak pernah membuat offer.
-- Untuk tiap sumber (host sendiri atau penonton lain), host menambah sepasang transceiver `sendonly` (slot) di koneksi penonton lain, lalu `replaceTrack` dengan track miliknya sendiri atau track yang diterima dari penonton itu (diteruskan, di-encode ulang). Slot peserta yang pergi dipakai ulang, jadi negosiasi ulang hanya terjadi saat slot baru perlu ditambah.
-- Satu negosiasi per penonton dalam satu waktu (`p.neg`). Perubahan di tengahnya ditandai `p.again` dan diulang setelah answer masuk. Pesan WebSocket diproses berurutan (`msgQ`) supaya handler async tidak tumpang tindih.
-- `applyParams` membedakan sender layar (`vtrack`/`atrack`, preset) dan slot (kamera 150 kbps, mic 32 kbps). Saat tab penonton tersembunyi, slot audio tetap aktif supaya obrolan tetap terdengar.
-- `jitterBufferTarget` 600 ms dan statistik resolusi di bar hanya untuk transceiver layar (`vscr`), jadi obrolan tidak ikut tertunda.
-- Mic memakai echoCancellation/noiseSuppression/autoGainControl (beda dengan audio tab yang mentah). AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
-- Halaman penonton berbingkai seperti mockup DuoCast. Header, bingkai layar dengan strip judul (titik status + tombol `#stat` berisi kualitas dan telemetri), kotak kamera di kolom samping (desktop) atau grid 2 kolom di bawah video (HP/tablet tegak), dan bar tombol selalu tampil di bawah. Panel kualitas `#vinfo` menempel di bawah strip judul, di HP tegak jadi bagian bingkai. Halaman host memakai tata letak yang sama (`.stage`, `.screen`, `.bar`). Strip judulnya berisi status dan tombol `#hstat` (jumlah penonton + upload) yang membuka panel `#hinfo` berisi link, kualitas, jenis isi, Hide preview, dan daftar penonton dengan histogram. Bar bawahnya berisi Mic, Camera, Copy link, Full screen, dan Stop sharing. Logika layar penuh (immersive, bar hilang sendiri, kotak kamera digeser) ada di `common.js` (`initRoom`), dipakai kedua halaman dengan id elemen masing-masing. Kartu Invite viewers terpisah sengaja dihapus (permintaan pemilik).
-- Layar penuh (`#fs`) menambah kelas `immersive` di `#view` lewat `fullscreenchange`. Di mode ini video mengisi layar hitam, strip judul dan bar jadi overlay yang tersembunyi sampai video diketuk/diklik (kelas `idle`, hilang sendiri setelah 3 detik, `pointer-events:none` saat tersembunyi supaya Leave tidak kepencet). Di desktop gerakan mouse juga memunculkannya (`pointerType === 'mouse'` saja). Kotak kamera hanya bisa digeser di mode ini, sebagai satu grup lewat pointer events, posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong di antara strip judul dan bar. Chrome headless tidak menjalankan fullscreen API, jadi tes menyalakan kelas `immersive` langsung.
-- `maxPayload` signaling dinaikkan ke 256 KB, karena offer membesar sekitar 4 KB per slot kamera.
-- ponytail: upload host = layar × N + (kamera+mic) × sumber × N. Kalau terasa berat, pindah ke SFU (lihat ide lanjutan).
+### Kualitas dan grafik lag
 
-### Kualitas per penonton dan grafik lag
+- Yang berbagi memilih batas kirim (`#q1`, localStorage `q`, bawaan Normal). Yang menonton memilih yang mau diterima (`#vq`, localStorage `vq`, bawaan Auto) dan mengirimnya lewat `me.q`. Yang dikirim = yang lebih rendah (`sendTier`).
+- Auto mulai dari tingkat tertinggi: 2 sampel lag berturut-turut (4 detik) turun satu tingkat, 5 sampel lancar (10 detik) naik kalau `bwe` pengirim > 1,2× bitrate tingkat berikutnya, 15 sampel lancar (30 detik) naik juga untuk browser tanpa `bwe`.
+- Preset diterapkan lewat `setParameters` (maxBitrate, maxFramerate, scaleResolutionDownBy = tinggi capture / tinggi maks) dan `applyConstraints({frameRate})`, `contentHint` `motion`/`music`, `degradationPreference` `maintain-framerate` (diulang tanpa properti itu kalau browser menolak). Kamera dibatasi 600 kbps, mic 48 kbps, audio layar 64 kbps.
+- Codec diatur lewat `setCodecPreferences` di kedua sisi dengan urutan yang sama, karena daftar milik penerima yang menentukan codec yang dipakai pengirim ke dia. Urutan: codec yang ditandai rusak paling belakang, lalu yang `powerEfficient` di `mediaCapabilities.decodingInfo({type:'webrtc'})`, lalu AV1, VP9, H264, VP8. Alasannya, HP tanpa decoder AV1 hardware membuat delay parah dan suara ikut tertahan (dilaporkan pemilik).
+- `x-google-start-bitrate` (80% bitrate tingkat kirim, paling tinggi 1.500 kbps) ditambahkan ke `a=fmtp` video di SDP pasangan sebelum `setRemoteDescription`, di kedua sisi. Tanpa ini WebRTC mulai dari ~300 kbps dan gambar 180p selama ~10 detik pertama. Kalau browser menolak, SDP asli dipakai.
+- Capture diminta `frameRate max 60, height max 1080, displaySurface:'browser'` (pemilih Tab muncul duluan, audio tab paling andal di Chrome/Edge). Audio tanpa echoCancellation/noiseSuppression/autoGainControl dan `channelCount: 2`, jadi suara tab diambil mentah sebelum volume sistem.
+- Watchdog video macet (`stallKind`). Dilaporkan pemilik dulu: HP Android Chrome melihat gambar diam sampai refresh beberapa kali, dugaan kuat decoder hardware beku saat resolusi berubah. Data video > 20 KB masuk tapi `framesDecoded` tidak bertambah dan loss < 3% = decoder macet, frame ter-decode tapi `getVideoPlaybackQuality().totalVideoFrames` tidak bertambah = pemutar macet. 2 sampel berturut-turut: decoder macet = codec ditandai di localStorage `badc` lalu koneksi dibuat ulang, pemutar macet = `srcObject` dipasang ulang. Tidak berlaku saat tab tersembunyi.
+- `classify` menentukan sisi yang lag. CPU/encode pengirim lambat (`qualityLimitationReason` cpu atau encode > 80% jatah frame) = pengirim, decode lambat atau video macet = penerima, loss > 3% / jitter > 60 ms / freeze = jaringan (abu-abu, dengan dua orang sisinya tidak bisa dipastikan).
+- Histogram 60 batang (2 menit), tinggi = kbps diterima, warna = sisi yang lag. Tampil di panel kualitas kedua orang, karena penerima mengirim sampelnya ke pengirim lewat DataChannel.
+- Diuji dan dibuang: Opus stereo lewat munging `stereo=1` (Chrome penerima membuangnya, decoder tetap mono), `degradationPreference: 'balanced'` (tertahan di 180–240p 10 fps), mode dokumen/teks (dihapus bersama versi banyak penonton, Nobar fokus ke video).
 
-- Host membuat DataChannel `st` di tiap koneksi (sebelum offer). Lewat situ host mengirim statistik pengirim tiap 2 detik `{lim, efps, enc, bwe, crowd, n, q, tfps}`, dan penonton mengirim balik sampelnya `{kbps, fps, loss, jit, dec, frz, rtt, st, why, auto}`. Tidak lewat server signaling.
-- Kualitas yang dikirim ke penonton = yang lebih rendah antara pilihan host (`#q1`) dan pilihan penonton (`me.q`), lihat `tierOf`/`presetFor`.
-- Penonton bisa memilih Otomatis/Hemat/Normal/Jernih/Mulus (panel muncul saat tombol `#stat` di bar bawah diketuk. Teksnya diawali tingkat yang benar-benar dikirim, dan di layar ≤ 560 px tombol ini dapat baris sendiri). Otomatis mulai dari batas host, lalu: 2 sampel lag berturut-turut (4 detik) turun satu tingkat supaya video tidak macet; 5 sampel lancar (10 detik) naik kalau `bwe` host ke penonton itu > 1,2× bitrate tingkat berikutnya; 15 sampel lancar (30 detik) naik juga untuk browser tanpa `bwe`. Host CPU penuh di 60 fps terhitung lag di pengirim, jadi otomatis ikut turun.
-- Watchdog video macet (`stallKind`). Dilaporkan pemilik: penonton HP Android Chrome melihat gambar diam sampai refresh beberapa kali, tidak bisa direproduksi di desktop (normal, TURN UDP, TURN TCP semua jalan 2–5 detik). Dugaan kuat decoder hardware Android beku saat resolusi berubah. Deteksi per sampel: data video > 80 kbps masuk tapi `framesDecoded` tidak bertambah dan loss < 3% = decoder macet; frame ter-decode tapi `getVideoPlaybackQuality().totalVideoFrames` tidak bertambah = pemutar macet (hanya kalau browser pernah menghitungnya). 2 sampel berturut-turut: decoder macet = codec ditandai di localStorage `badc` lalu `again` (koneksi baru, `preferHwDecode` menaruh codec itu paling belakang); pemutar macet = `srcObject` dipasang ulang. Tidak berlaku saat tab tersembunyi
-- `classify` menentukan sisi yang lag. CPU/encode host lambat (`qualityLimitationReason` cpu atau encode > 80% jatah frame) = pengirim. Decode lambat = penerima. Masalah jaringan (loss > 3%, jitter > 60 ms, freeze di mode video) dibandingkan antar penonton: kalau ≥ 50% penonton terbatas bandwidth berarti upload host, kalau cuma satu berarti jaringan penonton itu. Dengan 1 penonton sisi jaringan tidak bisa dipastikan (abu-abu).
-- Freeze hanya dihitung di mode video, karena di mode dokumen gambar diam itu normal dan `freezeCount` bisa salah tanda.
-- Histogram 60 batang (2 menit), tinggi = kbps diterima, warna = sisi yang lag. Tampil di panel penonton dan per penonton di halaman host.
+| Preset | Tinggi maks | fps | Bitrate video |
+|---|---|---|---|
+| Saver (`hemat`) | 480 | 24 | 500k |
+| Normal (`normal`) | 720 | 30 | 1,2M |
+| Sharp (`jernih`) | 1080 | 30 | 2,5M |
+| Smooth (`mulus`) | 1080 | 60 | 4M |
 
-Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB. Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi.
+### Mic dan kamera
 
-### Duet
+- Kamera 640×480 maks 24 fps, mic dengan echoCancellation/noiseSuppression/autoGainControl. AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
+- Di Nobar mic dan kamera tidak nyala sendiri (nonton film dengan mic nyala bisa memantulkan suara film). Saat tab Duet Time atau Duet Studio pertama dibuka di ruang itu, keduanya dinyalakan otomatis, kecuali pengguna sudah pernah menekan tombolnya.
+- Tombol Mic/Camera ada di bar kedua tab (`.media`), statusnya lewat `aria-pressed` (hijau saat nyala).
 
-- Halaman `/?d=kode` untuk dua orang saja. Dua kamera berdampingan dalam satu bingkai (bertumpuk di HP tegak), di atas latar yang dipilih salah satu dari mereka. Tanpa berbagi layar, jadi bisa dibuka dari HP.
-- Simetris, keduanya cukup membuka link yang sama. Ruang signaling diberi awalan `d-` supaya tidak tercampur dengan ruang berbagi layar. Siapa pun yang datang duluan mencoba `host` dengan key acak per ruang di localStorage `dk:kode`. Kalau ditolak (`in use`), dia `join`.
-- Pemegang ruang mengirim `end` saat Leave atau `pagehide`, jadi refresh atau keluar membuat pasangannya mengambil alih ruang, dan yang kembali masuk sebagai penonton.
-- Penonton mengirim `{hello: key}` saat `joined`/`host-here`. Host hanya menelepon `hello` dengan key pasangan yang sama, atau siapa pun kalau koneksi belum hidup. Orang ketiga dapat `{full:true}`. Ini supaya pasangan yang WebSocket-nya putus (id baru, server belum tahu id lama sudah mati) tidak dikira orang ketiga.
-- Satu `RTCPeerConnection` dengan transceiver audio + video `sendrecv`. Mic/kamera diganti lewat `replaceTrack`, status dikirim lewat `{me:{cam, mic}}`. Video dibatasi 600 kbps, mic 48 kbps.
-- Latar disinkronkan lewat `{bg}`, berisi id preset (`BGS`) atau foto unggahan yang dikecilkan ke JPEG data URL di bawah 200 KB (batas `maxPayload` signaling 256 KB). Nilai dari pasangan divalidasi (`validBg`, hanya preset atau `data:image/...;base64`) sebelum dipasang di CSS. Pilihan terakhir disimpan di localStorage `dbg`. Saat tersambung, latar pemegang ruang yang dipakai.
-- Kamera pemegang ruang selalu di kiri (`order`), jadi kedua layar menampilkan bingkai yang sama.
-- Mode Same scene (default nyala, centang di panel Background, disimpan di localStorage `dscene`) memotong orang dari ruangannya lalu menaruh keduanya berdampingan di satu kanvas `#scene` di atas latar (permintaan pemilik, "keduanya di satu frame"). Pakai MediaPipe ImageSegmenter (`@mediapipe/tasks-vision@1.5.0` dari jsDelivr, model `selfie_segmenter` float16 dari storage Google), dimuat lewat `import()` hanya saat mode ini nyala, sekitar 3,9 MB pertama kali lalu tersimpan di cache browser. Delegate GPU, jatuh ke CPU kalau gagal. Kalau gagal dimuat, kembali ke dua kotak.
-- Tiap perangkat memotong kedua video sendiri-sendiri (kamera sendiri dan video pasangan), jadi tidak ada data tambahan lewat jaringan. Gambar kamera tidak pernah dikirim ke mana pun untuk diproses. Masker confidence dihaluskan (smoothstep 0,3–0,7) jadi alpha, lalu dipotong ke batas tubuh (bounding box, dihaluskan EMA) supaya orang bisa lebih besar dan berdekatan. Pemegang ruang di 30% lebar, pasangan di 70%, rata bawah, kamera sendiri dicerminkan. Sekitar 15–20 fps (`SCENE_FPS` 20). Di HP tegak bingkainya jadi persegi.
+### Layar penuh
+
+- Tombol Full screen (`.fs`) memanggil `requestFullscreen` pada tab yang aktif (`#nobar`, `#time`, atau `#studio`). `fullscreenchange` menambah kelas `immersive`, yang membuat tab itu `position:fixed` hitam penuh dengan strip atas dan bar sebagai overlay.
+- Bar dan strip hilang sendiri setelah 3 detik (kelas `idle`, `pointer-events:none` supaya Leave tidak kepencet), muncul lagi saat video diketuk atau mouse bergerak. Tidak hilang selama ada pesan di layar atau panel terbuka.
+- Kotak kamera Nobar hanya bisa digeser di mode ini, posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong. Chrome headless tidak menjalankan fullscreen API, jadi tes menyalakan kelas `immersive` langsung.
+
+### Duet Time
+
+- Dipisah dari Studio atas permintaan pemilik ("dipisah aja seperti facetime"), mengikuti `DuetTimeView.tsx` di `kino (1).zip`. Satu bingkai `#ft` dengan tiga mode di `data-mode`. `pip` (bawaan) pasangan penuh dan kamera sendiri di kotak kecil, `split` 50/50 (bertumpuk di HP tegak), `screen` saat salah satu berbagi layar (layar penuh, dua kamera kecil di pojok).
+- Kotak kecil PiP punya tombol pindah pojok (`data-corner` br, bl, tl, tr) dan tukar layar utama (`data-main`). Pojok hanya berlaku di mode `pip`, kalau tidak aturan pojok ikut menggeser kotak di mode lain.
+- Kamera yang mati diganti avatar pixel (`drawAvatar`, sprite `a`/`b` menurut peran) yang digambar ulang sekitar 9 fps, hanya selama ada kamera mati dan tab Duet Time tampil.
+- Reaksi (♥ ★ HAHA MISS YOU) lewat DataChannel `{react}`, divalidasi terhadap daftar `REACTS`. Punya sendiri pink, punya pasangan biru.
+- Live Photo menggambar kedua kamera berdampingan ke kanvas 1200×820 dengan header pixel DUET TIME, tanggal, durasi, dan nama, lalu diunduh sebagai PNG. Nanti disimpan ke Galeri setelah Galeri ada.
+- Timer panggilan (`callStart`) mulai saat koneksi hidup. Tombol To Duet Studio dan timer hanya tampil di tab ini.
+- Di layar penuh, kotak kecil dan pesan diangkat di atas bar lewat variabel `--bb` selama bar tampil.
+
+### Duet Studio
+
+- Dua kamera berdampingan dalam satu bingkai (bertumpuk di HP tegak), di atas latar yang dipilih salah satu dari mereka.
+- Latar disinkronkan lewat `{bg}`, berisi id preset (`BGS`) atau foto unggahan yang dikecilkan ke JPEG data URL di bawah 200 KB. Nilai dari pasangan divalidasi (`validBg`, hanya preset atau `data:image/...;base64`) sebelum dipasang di CSS. Pilihan terakhir disimpan di localStorage `dbg`. Saat tersambung, latar pemegang ruang yang dipakai.
+- Mode Same scene (default nyala, centang di panel Background, localStorage `dscene`) memotong orang dari ruangannya lalu menaruh keduanya berdampingan di satu kanvas `#scene` (permintaan pemilik, "keduanya di satu frame"). Pakai MediaPipe ImageSegmenter (`@mediapipe/tasks-vision@1.5.0` dari jsDelivr, model `selfie_segmenter` float16 dari storage Google), dimuat hanya saat tab Duet Studio pertama dibuka, sekitar 3,9 MB pertama kali lalu tersimpan di cache browser. Delegate GPU, jatuh ke CPU kalau gagal. Kalau gagal dimuat, kembali ke dua kotak.
+- Tiap perangkat memotong kedua video sendiri-sendiri, jadi tidak ada data tambahan lewat jaringan dan gambar kamera tidak dikirim ke mana pun untuk diproses.
+- Pemotongan jalan di Web Worker (module worker dari Blob berisi `segWorkerMain`, `forVisionTasks(..., true)` dan `OffscreenCanvas` untuk GPU). Versi pertama memotong di thread utama dan membuat Duet lag parah (dilaporkan pemilik, diukur thread utama sibuk 96%, video pasangan turun dari 24 ke 18 fps). Setelah pindah ke worker, thread utama 0% terblokir dan video tetap 24 fps walau CPU diperlambat 4×. Jangan pindahkan segmentasi kembali ke thread utama.
+- Tiap tick hanya satu orang yang dipotong, bergantian (`segTurn`), dan hanya satu permintaan berjalan (`segBusy`). Thread utama mengirim `createImageBitmap` video yang dikecilkan ke lebar 256 px, worker mengembalikan masker alpha dan batas tubuh. Masker bisa tertinggal sekitar 100 ms dari gambar, tidak terlihat mengganggu.
+- Masker confidence dihaluskan (smoothstep 0,3–0,7) jadi alpha, lalu dipotong ke batas tubuh (dihaluskan EMA) supaya orang bisa lebih besar dan berdekatan. Pemegang ruang di 30% lebar, pasangan di 70%, rata bawah, kamera sendiri dicerminkan. Kanvas digambar 24 fps paling cepat, lebar paling besar 960 px, dan berhenti menggambar saat tab lain yang tampil. Di HP tegak bingkainya jadi persegi.
 - Tes headless tidak bisa menilai hasil potongan karena kamera palsu tidak berisi orang, jadi tes hanya memastikan model termuat dan kanvas menggambar. Hasil potongan dicek manual pakai foto wajah sebagai kamera palsu.
-- Layar penuh, bar yang hilang sendiri, dan panel latar (`#dpick`, kelas `info`) memakai `initRoom` yang sama dengan halaman lain.
 
 ### PWA
 
-- Bisa di-install di desktop, tablet, dan HP. Manifest `display: standalone` tanpa `orientation`, jadi tablet/HP bebas diputar. Ikon monokrom DuoCast (latar hitam, glyph layar putih), dibuat dari `src/icon.svg` lalu dirender ke PNG 192/512, maskable 512, dan apple-touch-icon 180. Kalau ikon diubah, render ulang PNG-nya.
-- Tombol Install app di beranda muncul lewat `beforeinstallprompt` (Chrome/Edge desktop dan Android). iPhone/iPad tidak punya event itu, jadi muncul petunjuk Share lalu Add to Home Screen.
-- `sw.js` network-first, hanya untuk navigasi. Halaman selalu diambil dari jaringan dulu supaya tidak ada versi lama yang nyangkut setelah deploy (protokol host dan penonton harus sama). Cache cuma dipakai saat offline, dengan kunci `/` (pengirim) dan `/view` (penonton). `/ws`, `/config`, dan aset lain tidak disentuh.
+- Bisa di-install di desktop, tablet, dan HP. Manifest `display: standalone` tanpa `orientation`. Ikon dibuat dari `src/icon.svg` lalu dirender ke PNG 192/512, maskable 512, dan apple-touch-icon 180. Kalau ikon diubah, render ulang PNG-nya.
+- Tombol Install app di form beranda muncul lewat `beforeinstallprompt`. iPhone/iPad tidak punya event itu, jadi muncul petunjuk Share lalu Add to Home Screen.
+- `sw.js` network-first, hanya untuk navigasi, dengan satu kunci cache `/` (`pages-v2`, cache lama dihapus saat activate). Halaman selalu diambil dari jaringan dulu supaya tidak ada versi lama yang nyangkut setelah deploy. Cache cuma dipakai saat offline.
 
-## Preset kualitas
+## Tampilan
 
-Dua mode isi, masing-masing empat preset (lihat `PRESETS` di `src/common.js`).
-
-| Mode | Preset | Tinggi maks | fps | Bitrate video |
-|---|---|---|---|---|
-| Dokumen/slide (`text`) | hemat / normal / jernih / mulus | 720 / 1080 / 1080 / 1080 | 5 / 10 / 15 / 30 | 150k / 400k / 1M / 1,5M |
-| Video/gerak (`motion`) | hemat / normal / jernih / mulus | 480 / 720 / 1080 / 1080 | 24 / 30 / 30 / 60 | 500k / 1,2M / 2,5M / 4M |
-
-Audio Opus dibatasi 32 kbps di mode text dan 64 kbps di mode motion.
-
-Cara preset diterapkan
-- `sendEncodings` saat `addTransceiver`, lalu `setParameters` (maxBitrate, maxFramerate, scaleResolutionDownBy = tinggi capture / tinggi maks)
-- `track.applyConstraints({frameRate})` supaya capture juga ikut turun dan CPU lebih ringan
-- `contentHint` `text` atau `motion` pada track video, `speech` atau `music` pada track audio
-- `degradationPreference` `maintain-resolution` (text) atau `maintain-framerate` (motion). Kalau browser menolak, `setParameters` diulang tanpa properti itu
-- Prioritas codec lewat `setCodecPreferences` dengan urutan AV1, VP9, VP8, H264. AV1 paling hemat bandwidth tapi paling berat di CPU, dan pemiliknya memilih HD + hemat bandwidth di atas CPU
-- Penonton menanyakan `navigator.mediaCapabilities.decodingInfo({type:'webrtc'})` codec mana yang `powerEfficient` (decoder hardware), lalu `setCodecPreferences` di transceiver-nya sebelum `createAnswer`. Host mengirim dengan codec pertama di answer. Alasannya, HP tanpa decoder AV1 hardware membuat delay parah dan suara ikut tertahan (dilaporkan pemilik). Kalau tidak ada info, urutan host yang dipakai
-- Host menambahkan `x-google-start-bitrate` (80% bitrate preset, paling tinggi 1.500 kbps supaya jaringan lemah tidak kebanjiran di awal) ke `a=fmtp` video di answer penonton sebelum `setRemoteDescription`, lalu memanggil `applyParams` lagi. Tanpa ini WebRTC mulai dari ~300 kbps dan gambar 180p selama ~10 detik pertama. Kalau browser menolak SDP itu, answer asli dipakai
-- Audio diminta dengan `echoCancellation`, `noiseSuppression`, `autoGainControl` dimatikan dan `channelCount: 2`, jadi suara tab diambil mentah dari sumbernya. Audio tab Chrome diambil sebelum volume sistem, jadi volume laptop yang kecil (atau di-mute) tidak memengaruhi yang didengar penonton. Yang berpengaruh cuma slider volume pemutar di tab itu sendiri
-- Diuji dan dibuang: Opus stereo lewat munging `stereo=1` di SDP. Host memang mengirim stereo, tapi Chrome penonton membuang `stereo=1` dari localDescription dan decoder tetap mono (diukur L/R sama persis). Jadi audio sampai ke penonton dalam mono
-- Diuji dan dibuang: `degradationPreference: 'balanced'` di mode motion malah tertahan di 180–240p 10 fps
-- Capture diminta `frameRate max 60, height max 1080`, lalu diturunkan `applyConstraints` sesuai preset host. Di mode motion ditambah `displaySurface:'browser'` supaya pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge), dan checkbox audio otomatis tercentang
-- Di sisi penonton mode motion, `receiver.jitterBufferTarget = 600` ms supaya lebih mulus di sinyal naik-turun. Di mode text dikembalikan ke `null`
-
-## Hasil tes yang sudah lolos (Chrome headless, sumber canvas)
-
-Mode dokumen, sumber 1920×1080 penuh teks
-- Hemat 1280×720, 5 fps, VP9, sekitar 120–135 kbps per penonton, teks tetap tajam
-- Normal 1920×1080, 10 fps, sekitar 383 kbps. Jernih sekitar 905 kbps
-- Jeda otomatis saat tab penonton tersembunyi bekerja (host berhenti kirim ke penonton itu)
-- WebSocket host diputus paksa, video P2P tetap jalan, dan host tersambung lagi dengan 2 penonton utuh
-- Penonton keluar, host berhenti, host mulai lagi, dan join lewat kode semuanya jalan
-
-Mode video, sumber 1080p30 yang banyak gerak + audio
-- Hemat 853×480, 23 fps, sekitar 550 kbps
-- Normal 1280×720, 30 fps, sekitar 1.270 kbps
-- Jernih 1920×1080, 29 fps, sekitar 2.594 kbps
-- jitterBufferTarget 600 di mode motion, kembali null setelah pindah ke text
-
-Catatan tes. Di headless, tab di belakang dianggap `document.hidden`, jadi fitur jeda ikut aktif. Itulah sebabnya tiap peserta dijalankan di instance browser terpisah. `getDisplayMedia` di-stub dengan `canvas.captureStream()`.
+- Mengikuti desain `kino.zip` dari pemilik (aplikasi AI Studio React, tidak ikut di-commit, `*.zip` di-gitignore). Gaya RASTER/27: sodium pink `#F3ACF0`, ink `#0A0A0A`, paper, aksen blue `#2370E8`, pink, green, lavender, coral `#FF5A5A`, mint. Semua sudut tajam (radius 0), garis 1–2 px, tanpa bayangan.
+- Permukaan lewat `data-surface` (`sodium`, `paper`, `ink`) yang mengatur variabel `--bg`, `--fg`, `--panel`, `--field`, `--soft`. Header dan beranda ink (mengikuti HomeView terbaru di `kino (1).zip`), bagian kartu sodium, ruang ink, footer ink. Tombol `.pri` (sapuan biru bertahap pakai `steps()`), `.btn` outline, aksen `.coral`/`.blue`, tautan `.ul` bergaris bawah bertahap.
+- Font Inter Tight dan JetBrains Mono dari Google Fonts dengan `display=swap` (pilihan pemilik, menggantikan font sistem di desain sebelumnya).
+- Beranda mengikuti layar desain terbaru. Wordmark KINO/02, judul besar, panggung demo `#demoCv` dengan tab 01 Nobar, 02 Duet Time, 03 Duet Studio dan avatar Alice/Bob, tombol Try it on the stage, lalu form `.joinbar` (nama, kode, pilihan ruang, tombol Start). Tab demo ikut memilih ruang di form. Di bawahnya kartu "Three rooms, one moment.".
+- Huruf pixel 7×9 (`GLYPHS`, tiap baris disimpan sebagai angka bit) dipakai untuk wordmark KINO (SVG satu `path`) dan judul Live Photo. Motif kartu 9×17 (`MOTIFS`). Hanya huruf yang dipakai yang disimpan. Kalau butuh huruf baru, ambil dari `pixelGlyphs.ts` di kino.zip.
+- Mode gelap tetap ada (permintaan pemilik sebelumnya), tombol `.theme` di header memasang `data-theme` di `<html>` (localStorage `theme`). Bawaannya gelap karena beranda desain terbaru hitam. Mode terang membuat header dan beranda jadi sodium. Tidak mengikuti `prefers-color-scheme`.
+- Tombol (Pixel animation) di footer memasang kelas `motion-on` di `<html>` (localStorage `motion`, bawaan mati kalau `prefers-reduced-motion`). Yang diatur: animasi panggung demo dan kelip bintang di beranda, sapuan tombol, jejak kursor pixel (hanya mouse, tidak saat layar penuh).
+- Script kecil di `<head>` memasang `data-theme` dan `motion-on` sebelum halaman digambar supaya tidak berkedip.
+- Fitur desain yang menyusul bertahap (disepakati pemilik, satu langkah per commit): obrolan, reaksi, video lokal, link YouTube, Pixel Cinema, kamera virtual di Nobar; Duet Studio (photobooth sinkron); Galeri; modal undangan. Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
 
 ## Keputusan yang sengaja diambil
 
-- **Tanpa WebGL/WASM untuk encoding.** (WASM hanya dipakai untuk memotong orang di mode Same scene Duet.) Encoder bawaan browser memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat daripada encoder WASM. WebGL/WASM baru relevan untuk fitur seperti crop area, blur bagian sensitif, atau upscaling di sisi penonton.
-- **Tanpa chunking/HLS manual.** Model WebRTC cocok untuk nonton bareng beberapa orang dengan delay di bawah 1 detik. HLS/DASH baru relevan untuk ribuan penonton (delay 5–30 detik, butuh server lebih berat).
-- **Frontend tanpa framework**, dipecah per peran di `src/` lalu digabung + minify oleh `build.js` (html-minifier-terser). Penonton hanya mengunduh kode penonton, jadi halaman kecil dan cepat dibuka di sinyal jelek.
-- **Tampilan mengikuti DuoCast**, design system dari project Stitch pemilik (Couples Screen Sharing App, `DESIGN.md` di sana). Swiss editorial monokrom, hitam di atas putih, garis hairline 1px `#C8C5CB`, sudut tajam 2px, tanpa bayangan, merah `#BA1A1A` untuk Stop/Leave, hijau/oranye hanya untuk titik status, plus palet gelapnya. Awalnya mengikuti `prefers-color-scheme`, lalu tombol `.theme` di header (kedua halaman) memaksa terang/gelap lewat `data-theme` di `<html>`, disimpan di localStorage `theme`. Script kecil di `<head>` memasang `data-theme` sebelum halaman digambar supaya tidak berkedip. Font Inter dan Red Hat Mono dari mockup diganti font sistem dan monospace sistem supaya halaman tetap ringan di sinyal jelek. Fitur di mockup yang tidak ada di Layar (pilihan Netflix/YouTube, kontrol putar/timeline, Queue/History/Settings, indikator sync) sengaja tidak dibuat
+- **Tanpa WebGL/WASM untuk encoding.** (WASM hanya dipakai untuk memotong orang di mode Same scene.) Encoder bawaan browser memakai akselerasi hardware dan punya kontrol bandwidth otomatis.
+- **Tanpa chunking/HLS manual.** WebRTC cocok untuk nonton berdua dengan delay di bawah 1 detik.
+- **Frontend tanpa framework**, dua script biasa digabung + minify oleh `build.js` (html-minifier-terser) jadi satu halaman.
+- **Berdua saja.** Pemilik memilih ruang dua orang seperti desain kino.zip, menggantikan versi satu host ke banyak penonton.
 
 ## Ide lanjutan yang sudah dibahas
 
-- Pindah dari mesh ke SFU (LiveKit atau mediasoup) kalau penonton lebih dari sekitar 10, sekaligus pakai simulcast/SVC supaya penonton bersinyal jelek dapat lapisan lebih rendah
-- Kualitas per penonton (di mesh sebenarnya bisa, karena tiap penonton punya koneksi sendiri)
 - Port server signaling ke Go (satu binary), Bun/Deno (kode hampir sama), atau Rails Action Cable. Frontend tidak perlu diubah. Versi Cloudflare Workers sudah ada di `worker.js`, logika bersamanya di `signaling.js`
 - Versi Workers bisa dipecah jadi satu Durable Object per ruang (taruh kode ruang di URL `/ws`) dan memakai Hibernation API supaya durasi DO tidak terus ditagih
 - Pasang coturn untuk produksi, karena sekitar 10–20% pengguna (symmetric NAT, CGNAT operator seluler, jaringan kampus/kantor) tidak bisa hole punching lewat STUN saja
