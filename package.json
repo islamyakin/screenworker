@@ -6,12 +6,12 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test:e2e": "node tests/e2e-document.js && node tests/e2e-video.js && node tests/e2e-call.js",
+    "test:e2e": "node tests/e2e-document.js && node tests/e2e-video.js && node tests/e2e-call.js && node tests/e2e-quality.js",
     "cf:dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "ws": "^8.18.0"

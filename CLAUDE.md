@@ -9,12 +9,13 @@ Bahasa UI dan dokumentasi adalah bahasa Indonesia yang santai dan natural. Hinda
 ## Struktur
 
 ```
-server.js            server HTTP + signaling WebSocket (Node, satu dependency: ws)
-worker.js            versi Cloudflare Workers dari server.js (signaling di satu Durable Object)
+signaling.js         logika ruang signaling + daftar ICE (STUN/TURN), dipakai server.js dan worker.js
+server.js            versi Node: HTTP (index.html terkompresi) + WebSocket (satu dependency: ws)
+worker.js            versi Cloudflare Workers (signaling di satu Durable Object)
 wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang screenworker)
 public/_headers      header keamanan untuk Static Assets Cloudflare
 public/index.html    seluruh frontend dalam satu file (HTML + CSS + JS, tanpa build step)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera, quality = kualitas per penonton + grafik lag)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -30,7 +31,7 @@ npm run cf:dev                  # versi Workers di lokal, http://localhost:8787
 npm run deploy                  # deploy ke Cloudflare (butuh wrangler login)
 ```
 
-Logika signaling ada di dua tempat, `server.js` dan `worker.js`. Kalau protokol diubah, ubah keduanya. Tes e2e bisa diarahkan ke salah satunya lewat `BASE_URL`.
+Logika signaling dan ICE ada di satu tempat, `signaling.js` (CommonJS, dibundel wrangler untuk Workers, butuh WebCrypto global jadi Node 20+). `server.js` dan `worker.js` cuma pembungkus. Tes e2e bisa diarahkan ke salah satunya lewat `BASE_URL`. `server.js` mengompres `index.html` sekali saat start, jadi restart server setelah mengubah halaman sebelum menjalankan tes.
 
 Repo GitHub ada di `islamyakin/screenworker` (branch `main`).
 
@@ -67,7 +68,7 @@ Isi `data` di signal
 - `{mode}` host mengganti jenis isi di tengah jalan
 - Offer dari host juga membawa `scr` (mid transceiver layar), `up {a, v}` (mid jalur kiriman mic/kamera penonton), `who` (daftar kamera/mic peserta lain), dan `re:true` kalau itu negosiasi ulang di koneksi yang sama (penonton tidak membuat koneksi baru)
 - `{who:[{key, label, a, v, cam, mic}]}` host memperbarui daftar kamera/mic peserta lain. `a`/`v` adalah mid transceiver di koneksi penonton itu
-- `{me:{cam, mic}}` penonton memberi tahu host status mic/kameranya. Dikirim juga setiap selesai menjawab offer, karena koneksi baru membuat host lupa statusnya
+- `{me:{cam, mic, q}}` penonton memberi tahu host status mic/kamera dan kualitas pilihannya (`q` = hemat/normal/jernih). Dikirim juga setiap selesai menjawab offer, karena koneksi baru membuat host lupa statusnya
 
 ### Mic dan kamera (topologi bintang lewat host)
 
@@ -81,6 +82,15 @@ Isi `data` di signal
 - Kotak kamera penonton (`#vtiles`) digeser sebagai satu grup lewat pointer events. Posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong (bukan piksel), jadi tetap pas saat HP diputar atau jumlah kamera berubah. Batas bawahnya di atas `#bar` supaya tombol tidak tertutup
 - `maxPayload` signaling dinaikkan ke 256 KB, karena offer membesar sekitar 4 KB per slot kamera.
 - ponytail: upload host = layar × N + (kamera+mic) × sumber × N. Kalau terasa berat, pindah ke SFU (lihat ide lanjutan).
+
+### Kualitas per penonton dan grafik lag
+
+- Host membuat DataChannel `st` di tiap koneksi (sebelum offer). Lewat situ host mengirim statistik pengirim tiap 2 detik `{lim, efps, enc, bwe, crowd, n, q, tfps}`, dan penonton mengirim balik sampelnya `{kbps, fps, loss, jit, dec, frz, rtt, st, why, auto}`. Tidak lewat server signaling.
+- Kualitas yang dikirim ke penonton = yang lebih rendah antara pilihan host (`#q1`) dan pilihan penonton (`me.q`), lihat `tierOf`/`presetFor`.
+- Penonton bisa memilih Otomatis/Hemat/Normal/Jernih (panel muncul saat statistik di bar bawah diketuk). Otomatis: 2 sampel lag berturut-turut (4 detik) turun satu tingkat supaya video tidak macet, 15 sampel lancar (30 detik) naik lagi.
+- `classify` menentukan sisi yang lag. CPU/encode host lambat (`qualityLimitationReason` cpu atau encode > 80% jatah frame) = pengirim. Decode lambat = penerima. Masalah jaringan (loss > 3%, jitter > 60 ms, freeze di mode video) dibandingkan antar penonton: kalau ≥ 50% penonton terbatas bandwidth berarti upload host, kalau cuma satu berarti jaringan penonton itu. Dengan 1 penonton sisi jaringan tidak bisa dipastikan (abu-abu).
+- Freeze hanya dihitung di mode video, karena di mode dokumen gambar diam itu normal dan `freezeCount` bisa salah tanda.
+- Histogram 60 batang (2 menit), tinggi = kbps diterima, warna = sisi yang lag. Tampil di panel penonton dan per penonton di halaman host.
 
 Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB. Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi.
 
@@ -137,7 +147,7 @@ Catatan tes. Di headless, tab di belakang dianggap `document.hidden`, jadi fitur
 
 - Pindah dari mesh ke SFU (LiveKit atau mediasoup) kalau penonton lebih dari sekitar 10, sekaligus pakai simulcast/SVC supaya penonton bersinyal jelek dapat lapisan lebih rendah
 - Kualitas per penonton (di mesh sebenarnya bisa, karena tiap penonton punya koneksi sendiri)
-- Port server signaling ke Go (satu binary), Bun/Deno (kode hampir sama), atau Rails Action Cable. Frontend tidak perlu diubah. Versi Cloudflare Workers sudah ada di `worker.js`
+- Port server signaling ke Go (satu binary), Bun/Deno (kode hampir sama), atau Rails Action Cable. Frontend tidak perlu diubah. Versi Cloudflare Workers sudah ada di `worker.js`, logika bersamanya di `signaling.js`
 - Versi Workers bisa dipecah jadi satu Durable Object per ruang (taruh kode ruang di URL `/ws`) dan memakai Hibernation API supaya durasi DO tidak terus ditagih
 - Pasang coturn untuk produksi, karena sekitar 10–20% pengguna (symmetric NAT, CGNAT operator seluler, jaringan kampus/kantor) tidak bisa hole punching lewat STUN saja
 - Berbagi layar dari HP belum didukung kebanyakan browser mobile. Menonton dari HP sudah bisa

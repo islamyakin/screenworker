@@ -98,5 +98,5 @@ const viewAudioIn = (pg) => pg.evaluate(async () => {
   t2 = await tiles(v2, 'vtiles');
   ok(t2.some(t => t.label.startsWith('Penonton 3') && t.w > 0), 'penonton 2 melihat penonton baru ' + JSON.stringify(t2));
 
-  await Promise.all(bs.map(b => b.close()));
+  for (const b of bs) await Promise.race([b.close(), sleep(10000)]); // satu-satu, menutup bersamaan kadang macet
 })().catch(e => { console.error(e); process.exit(1); });

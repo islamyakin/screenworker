@@ -34,6 +34,13 @@ Host dan penonton bisa menyalakan mic dan kamera seperti di Google Meet, lewat t
 - Pakai earphone, terutama host, supaya suara video yang dibagikan tidak ikut masuk ke mic.
 - Tab penonton yang disembunyikan tetap menerima suara obrolan, hanya videonya yang dijeda.
 
+## Kualitas dan grafik lag
+
+- Host memilih kualitas untuk semua penonton. Tiap penonton juga bisa memilih sendiri lewat panel yang muncul saat angka statistik di bar bawah diketuk. Yang dikirim ke penonton itu adalah yang lebih rendah di antara keduanya.
+- Pilihan **Otomatis** (bawaan) menurunkan kualitas satu tingkat kalau video tersendat 4 detik, lalu naik lagi setelah 30 detik lancar. Tujuannya supaya video tidak macet di sinyal jelek.
+- Grafik batang 2 menit terakhir menunjukkan kbps yang diterima. Warnanya menunjukkan di mana lag-nya: hijau lancar, oranye di pengirim (CPU laptop host atau upload host tidak cukup), merah di penerima (HP lambat men-decode atau jaringan penonton lemah), abu-abu kalau jaringan tersendat tapi sisinya belum bisa dipastikan (misalnya cuma 1 penonton).
+- Host melihat grafik yang sama untuk tiap penonton di halaman berbagi.
+
 ## Trik hemat bandwidth yang dipakai
 
 | Trik | Efeknya |
