@@ -82,7 +82,7 @@ const viewAudioIn = (pg) => pg.evaluate(async () => {
 
   // Layar tetap jalan
   const stat = await v2.$eval('#stat', e => e.textContent);
-  ok(/[1-9]\d*×[1-9]/.test(stat), 'layar tetap tampil di penonton 2: ' + stat);
+  ok(/ [1-9]\d{2,3}p · /.test(stat), 'layar tetap tampil di penonton 2: ' + stat);
 
   // Penonton 1 keluar: tile-nya hilang di penonton 2 dan host
   await v1.click('#leave'); await sleep(3000);

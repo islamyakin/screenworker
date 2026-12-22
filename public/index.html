@@ -72,7 +72,8 @@ label.row>input{margin-top:2px}
 .legend{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12px;color:var(--mut)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 #stat{flex:1;min-width:0;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;color:var(--mut);font-weight:400}
-#vinfo{position:absolute;left:10px;bottom:calc(56px + env(safe-area-inset-bottom));width:min(360px,calc(100% - 20px));padding:12px;border-radius:8px;background:rgba(15,15,15,.92);box-shadow:0 0 0 1px var(--line)}
+@media (max-width:560px){#bar{flex-wrap:wrap}#stat{flex:1 0 100%;order:-1}} /* HP: baris kualitas sendiri di atas tombol */
+#vinfo{position:absolute;left:10px;width:min(360px,calc(100% - 20px));padding:12px;border-radius:8px;background:rgba(15,15,15,.92);box-shadow:0 0 0 1px var(--line)}
 </style>
 </head>
 <body>
@@ -138,18 +139,19 @@ label.row>input{margin-top:2px}
     <div class="row">
       <b>Kualitas</b>
       <select id="vq" aria-label="Kualitas yang kamu terima">
-        <option value="auto">Otomatis (turun sendiri kalau lag)</option>
+        <option value="auto">Otomatis</option>
         <option value="hemat">Hemat</option><option value="normal">Normal</option><option value="jernih">Jernih</option><option value="mulus">Mulus (sampai 60 fps)</option>
       </select>
     </div>
     <canvas class="hist" id="vhist"></canvas>
+    <b id="vnow"></b>
     <div id="vwhy" class="small"></div>
     <div id="vnum" class="small mut"></div>
     <div class="legend"></div>
   </div>
   <div id="bar">
     <span class="dot wait" id="vdot"></span>
-    <button id="stat" class="small" aria-label="Statistik dan kualitas">—</button>
+    <button id="stat" class="small" aria-label="Kualitas dan statistik">Kualitas ▾</button>
     <button id="unmute" class="small" hidden>Nyalakan suara</button>
     <button id="vmic" class="small media" data-k="audio">Mic</button>
     <button id="vcam" class="small media" data-k="video">Kamera</button>
@@ -1062,11 +1064,12 @@ async function viewerStats() {
 function showViewerStats(x, hs, video, codec) {
   const w = (video && video.frameWidth) || 0, h = (video && video.frameHeight) || 0;
   const tier = hs ? TIERS[Math.min(TIERS.indexOf(vTier()), TIERS.indexOf(hs.q))] : vTier(); // yang benar-benar dikirim host
-  $('stat').textContent = `${fmtKbps(x.kbps)} · ${w}×${h} · ${x.fps} fps${codec ? ' · ' + codec : ''}`;
+  $('stat').textContent = `${TIER_LABEL[tier]} ▾ · ${fmtKbps(x.kbps)} · ${h}p · ${x.fps} fps${codec ? ' · ' + codec : ''}`;
+  $('vnow').textContent = `Sekarang ${TIER_LABEL[tier]} · ${w}×${h} · ${x.fps} fps` + (vq === 'auto' ? ' · menyesuaikan jaringan' : '');
   $('stat').style.color = lagColor(x.st);
   $('vwhy').textContent = x.why;
   $('vwhy').style.color = lagColor(x.st);
-  $('vnum').textContent = `${TIER_LABEL[tier]} · hilang ${fmtNum(x.loss, 1)}% · jitter ${x.jit} ms · RTT ${x.rtt} ms · decode ${fmtNum(x.dec, 1)} ms` +
+  $('vnum').textContent = `${fmtKbps(x.kbps)} · hilang ${fmtNum(x.loss, 1)}% · jitter ${x.jit} ms · RTT ${x.rtt} ms · decode ${fmtNum(x.dec, 1)} ms` +
     (hs ? ` · encode host ${Math.round(hs.enc)} ms` : '');
   if (!$('vinfo').hidden) drawHist($('vhist'), vhist);
 }
@@ -1190,7 +1193,12 @@ function init() {
   // Halaman penonton
   $('vq').value = vq;
   $('vq').onchange = () => setViewerQuality($('vq').value);
-  $('stat').onclick = () => { $('vinfo').hidden = !$('vinfo').hidden; drawHist($('vhist'), vhist); showBar(); };
+  $('stat').onclick = () => {
+    $('vinfo').hidden = !$('vinfo').hidden;
+    $('vinfo').style.bottom = $('bar').offsetHeight + 6 + 'px'; // bar bisa dua baris di HP
+    drawHist($('vhist'), vhist);
+    showBar();
+  };
   $('unmute').onclick = unmuteAll;
   $('leave').onclick = leaveView;
   $('fs').onclick = () => {
