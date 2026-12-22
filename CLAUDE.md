@@ -87,6 +87,8 @@ Cara preset diterapkan
 - Prioritas codec lewat `setCodecPreferences` dengan urutan AV1, VP9, VP8, H264. AV1 paling hemat bandwidth tapi paling berat di CPU, dan pemiliknya memilih HD + hemat bandwidth di atas CPU
 - Penonton menanyakan `navigator.mediaCapabilities.decodingInfo({type:'webrtc'})` codec mana yang `powerEfficient` (decoder hardware), lalu `setCodecPreferences` di transceiver-nya sebelum `createAnswer`. Host mengirim dengan codec pertama di answer. Alasannya, HP tanpa decoder AV1 hardware membuat delay parah dan suara ikut tertahan (dilaporkan pemilik). Kalau tidak ada info, urutan host yang dipakai
 - Host menambahkan `x-google-start-bitrate` (80% bitrate preset) ke `a=fmtp` video di answer penonton sebelum `setRemoteDescription`, lalu memanggil `applyParams` lagi. Tanpa ini WebRTC mulai dari ~300 kbps dan gambar 180p selama ~10 detik pertama. Kalau browser menolak SDP itu, answer asli dipakai
+- Audio diminta dengan `echoCancellation`, `noiseSuppression`, `autoGainControl` dimatikan dan `channelCount: 2`, jadi suara tab diambil mentah dari sumbernya. Audio tab Chrome diambil sebelum volume sistem, jadi volume laptop yang kecil (atau di-mute) tidak memengaruhi yang didengar penonton. Yang berpengaruh cuma slider volume pemutar di tab itu sendiri
+- Diuji dan dibuang: Opus stereo lewat munging `stereo=1` di SDP. Host memang mengirim stereo, tapi Chrome penonton membuang `stereo=1` dari localDescription dan decoder tetap mono (diukur L/R sama persis). Jadi audio sampai ke penonton dalam mono
 - Diuji dan dibuang: `degradationPreference: 'balanced'` di mode motion malah tertahan di 180–240p 10 fps
 - Capture diminta `frameRate max 30, height max 1080`. Di mode motion ditambah `displaySurface:'browser'` supaya pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge), dan checkbox audio otomatis tercentang
 - Di sisi penonton mode motion, `receiver.jitterBufferTarget = 600` ms supaya lebih mulus di sinyal naik-turun. Di mode text dikembalikan ke `null`
@@ -113,6 +115,7 @@ Catatan tes. Di headless, tab di belakang dianggap `document.hidden`, jadi fitur
 - **Tanpa WebGL/WASM untuk encoding.** Encoder bawaan browser memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat daripada encoder WASM. WebGL/WASM baru relevan untuk fitur seperti crop area, blur bagian sensitif, atau upscaling di sisi penonton.
 - **Tanpa chunking/HLS manual.** Model WebRTC cocok untuk nonton bareng beberapa orang dengan delay di bawah 1 detik. HLS/DASH baru relevan untuk ribuan penonton (delay 5–30 detik, butuh server lebih berat).
 - **Frontend satu file tanpa framework** supaya halaman kecil dan cepat dibuka di sinyal jelek.
+- **Tampilan mengikuti Kumo (design system Cloudflare), tapi tanpa React.** Token warna, radius 8px, tinggi kontrol 36px, ring 1px, dan tombol primary biru bergradasi ditulis ulang dengan CSS biasa. Warna oklch Kumo dikonversi ke hex karena `oklch()`/`light-dark()` tidak jalan di Chrome HP lama. Terang/gelap ikut `prefers-color-scheme`, kecuali bar penonton yang selalu gelap karena di atas video.
 
 ## Ide lanjutan yang sudah dibahas
 

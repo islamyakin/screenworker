@@ -3,42 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
 <title>Layar — berbagi layar ringan</title>
 <link rel="icon" href="data:,">
 <style>
-:root{--bg:#0f1012;--card:#18191c;--line:#2a2c31;--fg:#ececec;--mut:#8b8d93;--acc:#3ddc84;--warn:#f5a524;--bad:#f26d6d}
+/* Tampilan mengikuti design system Kumo (Cloudflare). Token oklch-nya ditulis ulang
+   dalam hex supaya tetap jalan di browser HP lama. Terang/gelap ikut setelan sistem. */
+:root{--canvas:#fbfbfb;--base:#fff;--tint:#f5f5f5;--control:#fff;--fg:#18181b;--strong:#0a0a0a;--mut:#737373;--ph:#a1a1a1;--hair:#e9e9e9;--line:rgba(10,10,10,.1);--focus:rgba(11,11,11,.5);--brand:#056dff;--brand-top:#3c86ff;--brand-top-h:#619eff;--brand-ring:#045ede;--bad:#c10007;--bad-ring:rgba(251,44,54,.3);--ok:#009966;--warn:#fa8900;--shadow:0 1px 2px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root{--canvas:#030303;--base:#0f0f0f;--tint:#262626;--control:#18181b;--fg:#f5f5f5;--strong:#fafafa;--mut:#a1a1a1;--ph:#737373;--hair:#262626;--line:#333;--focus:rgba(233,233,233,.5);--brand:#045ede;--brand-top:#3879e5;--brand-top-h:#5c92ec;--brand-ring:#0351c1;--bad:#ff6467;--bad-ring:rgba(231,0,11,.3);--ok:#00d492;--warn:#db6809}}
+#view{--canvas:#030303;--base:#0f0f0f;--tint:#262626;--control:#18181b;--fg:#f5f5f5;--strong:#fafafa;--mut:#a1a1a1;--ph:#737373;--hair:#262626;--line:#333;--focus:rgba(233,233,233,.5);--brand:#045ede;--brand-top:#3879e5;--brand-top-h:#5c92ec;--brand-ring:#0351c1;--bad:#ff6467;--bad-ring:rgba(231,0,11,.3);--ok:#00d492;--warn:#db6809}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{margin:0;height:100%;background:var(--canvas);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-button,select,input{font:inherit;color:inherit}
-button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.6em 1em;cursor:pointer}
-button:hover{border-color:#44474d}
-button:disabled{opacity:.4;cursor:not-allowed}
-button.primary{background:var(--acc);color:#06210f;border-color:transparent;font-weight:600}
-button.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
-button.small{padding:.35em .75em;font-size:13px}
-select,input:not([type=checkbox]){background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.55em .8em;min-width:0}
-input[type=checkbox]{accent-color:var(--acc)}
+button,select,input{font:inherit;color:inherit;border:0;outline:0;margin:0}
+button,select,input:not([type=checkbox]){height:36px;border-radius:8px;padding:0 12px;background-color:var(--control);box-shadow:0 0 0 1px var(--line),var(--shadow)}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background-color:var(--base);font-weight:500;line-height:20px;white-space:nowrap;cursor:pointer;transition:background-color .15s}
+button:not(:disabled):hover{background-color:var(--tint)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{color:#fff;background:linear-gradient(var(--brand-top),var(--brand));box-shadow:0 0 0 1px var(--brand-ring),inset 0 1px 0 rgba(255,255,255,.2),var(--shadow)}
+button.primary:not(:disabled):hover{background:linear-gradient(var(--brand-top-h),var(--brand))}
+button.danger{color:var(--bad)}
+button.danger:not(:disabled):hover{background-color:var(--base);box-shadow:0 0 0 1px var(--bad-ring),var(--shadow)}
+button.small{height:26px;padding:0 8px;border-radius:6px;font-size:12px}
+select{appearance:none;-webkit-appearance:none;min-width:0;padding-right:32px;cursor:pointer;background:var(--control) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a8a8a' stroke-width='1.5'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center/14px}
+input{min-width:0}
+input::placeholder{color:var(--ph)}
+select:focus-visible,input:not([type=checkbox]):focus{box-shadow:0 0 0 1.5px var(--focus)}
+button:focus-visible,button.primary:focus-visible{box-shadow:0 0 0 2px var(--brand)}
+input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--brand)}
+@media (pointer:coarse){select,input{font-size:16px}}
 .wrap{max-width:440px;margin:0 auto;padding:12vh 20px 40px}
-h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}
+h1{font-size:24px;font-weight:600;color:var(--strong);margin:0 0 4px;letter-spacing:-.02em}
+b{font-weight:600;color:var(--strong)}
 .mut{color:var(--mut)}
 .small{font-size:13px}
 .stack{display:flex;flex-direction:column;gap:10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row>input:not([type=checkbox]),.row>select{flex:1}
 .between{justify-content:space-between}
+label.row{flex-wrap:nowrap;align-items:flex-start;cursor:pointer}
+label.row>input{margin-top:2px}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin:22px 0 12px}
-.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--mut);display:inline-block;flex:none}
-.dot.on{background:var(--acc)}.dot.wait{background:var(--warn)}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--hair)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mut);display:inline-block;flex:none}
+.dot.on{background:var(--ok)}.dot.wait{background:var(--warn)}
 #host .wrap{padding-top:6vh}
-#preview{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid var(--line);display:block;object-fit:contain}
-#view{position:fixed;inset:0;background:#000}
+#preview{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;box-shadow:0 0 0 1px var(--hair);display:block;object-fit:contain}
+#view{position:fixed;inset:0;background:#000;color:var(--fg)}
 #remote{width:100%;height:100%;object-fit:contain;display:block}
 #bar{position:absolute;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.8));transition:opacity .3s}
 #bar.fade{opacity:0}
-#bar button{background:rgba(24,25,28,.85)}
+#bar button{background-color:rgba(15,15,15,.8)}
+#bar button:not(:disabled):hover{background-color:var(--tint)}
 #msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:24px;pointer-events:none}
 </style>
 </head>
@@ -51,13 +67,6 @@ h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}
       <div class="mut">Berbagi layar yang ringan dan hemat kuota. Tanpa akun, tanpa instal.</div>
     </div>
     <div class="stack" style="margin-top:18px">
-      <div class="row">
-        <select id="q0" aria-label="Kualitas"></select>
-        <select id="c0" aria-label="Jenis isi">
-          <option value="text">Dokumen / slide</option>
-          <option value="motion">Video / gerak</option>
-        </select>
-      </div>
       <label class="row small mut"><input type="checkbox" id="aud"> Sertakan suara (pilih Tab, lalu centang "Bagikan audio tab")</label>
       <button class="primary" id="startBtn">Bagikan layar</button>
       <div id="noShare" class="small mut" hidden>Perangkat ini belum bisa berbagi layar (biasanya HP). Kamu tetap bisa menonton.</div>
@@ -136,11 +145,10 @@ let content = store.get('c') === 'motion' ? 'motion' : 'text';
 const preset = () => PRESETS[content][quality];
 
 function fillQuality() {
-  for (const sel of [$('q0'), $('q1')]) {
-    sel.length = 0;
-    for (const [k, p] of Object.entries(PRESETS[content])) sel.add(new Option(p.label, k));
-    sel.value = quality;
-  }
+  const sel = $('q1');
+  sel.length = 0;
+  for (const [k, p] of Object.entries(PRESETS[content])) sel.add(new Option(p.label, k));
+  sel.value = quality;
   $('aud').checked = content === 'motion';
   $('tip').hidden = content !== 'motion';
   updateNote();
@@ -150,11 +158,10 @@ function updateNote() {
   const n = content === 'motion' ? 3 : 10;
   $('note').textContent = `Tiap penonton memakai unggahanmu sendiri. Setelan ini dengan ${n} penonton ≈ ${(per * n).toFixed(1).replace('.', ',')} Mbps upload.`;
 }
-for (const sel of [$('q0'), $('q1')]) sel.onchange = () => setQuality(sel.value);
-for (const sel of [$('c0'), $('c1')]) {
-  sel.value = content;
-  sel.onchange = () => setContent(sel.value);
-}
+// Kualitas dan jenis isi dipilih di halaman berbagi. Awalnya pakai pilihan terakhir (atau Hemat + Dokumen).
+$('q1').onchange = () => setQuality($('q1').value);
+$('c1').value = content;
+$('c1').onchange = () => setContent($('c1').value);
 
 let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 const cfgReady = fetch('/config').then((r) => r.json()).then((c) => { iceServers = c.iceServers; }).catch(() => {});
@@ -324,7 +331,7 @@ function setHostState(text, cls) { $('hstate').textContent = text; $('hdot').cla
 
 function setQuality(q) {
   quality = q; store.set('q', q);
-  $('q0').value = $('q1').value = q;
+  $('q1').value = q;
   if (vtrack) vtrack.applyConstraints({ frameRate: { max: preset().fps } }).catch(() => {});
   for (const p of peers.values()) applyParams(p);
   updateNote();
@@ -332,7 +339,7 @@ function setQuality(q) {
 function setContent(c) {
   const changed = content !== c;
   content = c; store.set('c', c);
-  $('c0').value = $('c1').value = c;
+  $('c1').value = c;
   if (changed || !vtrack) fillQuality();
   if (vtrack) {
     if ('contentHint' in vtrack) vtrack.contentHint = c === 'text' ? 'text' : 'motion';
@@ -350,7 +357,8 @@ async function startShare() {
     stream = await navigator.mediaDevices.getDisplayMedia({
       // displaySurface 'browser' = pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge)
       video: { frameRate: { max: 30 }, height: { max: 1080 }, ...(content === 'motion' ? { displaySurface: 'browser' } : {}) },
-      audio: $('aud').checked,
+      // Suara diambil mentah dari tab, tanpa peredam gema/derau/penguat otomatis yang bikin musik pelan atau putus-putus
+      audio: $('aud').checked && { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
       selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include',
     });
   } catch { return; } // dibatalkan

@@ -22,8 +22,9 @@ const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH 
     };
   });
   await host.goto(URL);
-  await host.select('#c0', 'motion');
-  console.log('home q options:', await host.$$eval('#q0 option', o => o.map(x => x.textContent).join(' | ')), '| audio checked:', await host.$eval('#aud', e => e.checked));
+  // Jenis isi tidak dipilih di halaman awal lagi; pakai pilihan tersimpan seperti pengguna yang kembali
+  await host.evaluate(() => localStorage.setItem('c', 'motion')); await host.reload();
+  console.log('home q options:', await host.$$eval('#q1 option', o => o.map(x => x.textContent).join(' | ')), '| audio checked:', await host.$eval('#aud', e => e.checked));
   await host.click('#startBtn');
   await host.waitForFunction(() => document.getElementById('link').value.includes('?r='));
   console.log('gdm opts:', JSON.stringify(await host.evaluate(() => window.__gdmOpts)));
