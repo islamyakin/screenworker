@@ -24,6 +24,15 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 - Halaman web cuma satu file, sekitar 7 KB setelah dikompres (brotli/gzip + ETag), jadi cepat dibuka walau sinyal jelek.
 - Topologi mesh, artinya pembagi mengirim satu aliran ke tiap penonton. Cocok untuk kelas kecil atau rapat sampai sekitar 10 orang.
 
+## Mic dan kamera
+
+Host dan penonton bisa menyalakan mic dan kamera seperti di Google Meet, lewat tombol **Mic** dan **Kamera**. Kamera dikirim kecil (320×240, 15 fps, maks 150 kbps) dan mic 32 kbps supaya tetap hemat.
+
+- Kamera dan mic penonton dikirim ke host, lalu host meneruskannya ke penonton lain. Artinya upload host bertambah sekitar 180 kbps per penonton untuk tiap orang yang kameranya nyala.
+- Menyalakan mic otomatis menyalakan suara orang lain juga.
+- Pakai earphone, terutama host, supaya suara video yang dibagikan tidak ikut masuk ke mic.
+- Tab penonton yang disembunyikan tetap menerima suara obrolan, hanya videonya yang dijeda.
+
 ## Trik hemat bandwidth yang dipakai
 
 | Trik | Efeknya |

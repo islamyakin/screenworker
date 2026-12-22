@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const ROOM_RE = /^[a-z0-9-]{4,40}$/;
-const MAX_PAYLOAD = 64 * 1024;
+const MAX_PAYLOAD = 256 * 1024; // offer membesar seiring jumlah kamera/mic peserta
 
 export async function iceServers(env) {
   // TURN Cloudflare (Realtime). Penonton di data seluler/CGNAT butuh relay ini.

@@ -14,7 +14,7 @@ worker.js            versi Cloudflare Workers dari server.js (signaling di satu 
 wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang screenworker)
 public/_headers      header keamanan untuk Static Assets Cloudflare
 public/index.html    seluruh frontend dalam satu file (HTML + CSS + JS, tanpa build step)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (document, video, call = mic/kamera)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -65,8 +65,23 @@ Isi `data` di signal
 - `{again:true}` penonton minta host membuat ulang koneksi (saat `failed`, atau `disconnected` lebih dari 4 detik)
 - `{pause:true|false}` penonton menyembunyikan/menampilkan tab, lalu host mematikan encoding untuk penonton itu (`encodings[0].active`)
 - `{mode}` host mengganti jenis isi di tengah jalan
+- Offer dari host juga membawa `scr` (mid transceiver layar), `up {a, v}` (mid jalur kiriman mic/kamera penonton), `who` (daftar kamera/mic peserta lain), dan `re:true` kalau itu negosiasi ulang di koneksi yang sama (penonton tidak membuat koneksi baru)
+- `{who:[{key, label, a, v, cam, mic}]}` host memperbarui daftar kamera/mic peserta lain. `a`/`v` adalah mid transceiver di koneksi penonton itu
+- `{me:{cam, mic}}` penonton memberi tahu host status mic/kameranya. Dikirim juga setiap selesai menjawab offer, karena koneksi baru membuat host lupa statusnya
 
-Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 64 KB. Versi Workers belum punya heartbeat, dan pesan di atas 64 KB ditolak dengan menutup koneksi.
+### Mic dan kamera (topologi bintang lewat host)
+
+- Server tidak tahu apa-apa soal fitur ini, semuanya lewat `signal` yang sudah ada.
+- Per penonton, host membuat dua transceiver `recvonly` (jalur kiriman penonton). Penonton menjadikannya `sendonly` di answer, lalu menyalakan/mematikan mic dan kamera cukup dengan `replaceTrack`, tanpa negosiasi ulang. Penonton tetap tidak pernah membuat offer.
+- Untuk tiap sumber (host sendiri atau penonton lain), host menambah sepasang transceiver `sendonly` (slot) di koneksi penonton lain, lalu `replaceTrack` dengan track miliknya sendiri atau track yang diterima dari penonton itu (diteruskan, di-encode ulang). Slot peserta yang pergi dipakai ulang, jadi negosiasi ulang hanya terjadi saat slot baru perlu ditambah.
+- Satu negosiasi per penonton dalam satu waktu (`p.neg`). Perubahan di tengahnya ditandai `p.again` dan diulang setelah answer masuk. Pesan WebSocket diproses berurutan (`msgQ`) supaya handler async tidak tumpang tindih.
+- `applyParams` membedakan sender layar (`vtrack`/`atrack`, preset) dan slot (kamera 150 kbps, mic 32 kbps). Saat tab penonton tersembunyi, slot audio tetap aktif supaya obrolan tetap terdengar.
+- `jitterBufferTarget` 600 ms dan statistik resolusi di bar hanya untuk transceiver layar (`vscr`), jadi obrolan tidak ikut tertunda.
+- Mic memakai echoCancellation/noiseSuppression/autoGainControl (beda dengan audio tab yang mentah). AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
+- `maxPayload` signaling dinaikkan ke 256 KB, karena offer membesar sekitar 4 KB per slot kamera.
+- ponytail: upload host = layar × N + (kamera+mic) × sumber × N. Kalau terasa berat, pindah ke SFU (lihat ide lanjutan).
+
+Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB. Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi.
 
 ## Preset kualitas
 

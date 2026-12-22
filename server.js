@@ -85,7 +85,7 @@ const server = http.createServer((req, res) => {
 // ---------- Signaling ----------
 // rooms: id -> { host: ws|null, key: string|null, viewers: Map<id, ws> }
 const rooms = new Map();
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 256 * 1024 });
 
 function getRoom(id) {
   let r = rooms.get(id);

@@ -56,6 +56,16 @@ label.row>input{margin-top:2px}
 #bar button{background-color:rgba(15,15,15,.8)}
 #bar button:not(:disabled):hover{background-color:var(--tint)}
 #msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:24px;pointer-events:none}
+.tiles{display:flex;flex-wrap:wrap;gap:8px}
+.tile{position:relative;width:160px;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--hair)}
+.tile video{width:100%;height:100%;object-fit:cover;display:block}
+.tile.self video{transform:scaleX(-1)}
+.tile span{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#fff;background:rgba(0,0,0,.6);padding:0 6px;border-radius:4px}
+.tile.nocam{width:auto;height:26px;aspect-ratio:auto;background:var(--tint)}
+.tile.nocam video{position:absolute;width:1px;height:1px;opacity:0} /* tetap diputar supaya suaranya terdengar */
+.tile.nocam span{position:static;display:block;background:none;color:var(--fg);line-height:26px;padding:0 10px}
+#vtiles{position:absolute;top:10px;right:10px;flex-direction:column;flex-wrap:nowrap;align-items:flex-end;max-height:calc(100% - 70px);overflow:auto}
+#vtiles .tile:not(.nocam){width:min(28vw,160px)}
 </style>
 </head>
 <body>
@@ -99,6 +109,12 @@ label.row>input{margin-top:2px}
         <option value="motion">Video / gerak</option>
       </select>
     </div>
+    <div class="row">
+      <button id="hmic" class="media" data-k="audio">Mic</button>
+      <button id="hcam" class="media" data-k="video">Kamera</button>
+      <span class="small mut">Pakai earphone supaya suara video tidak masuk ke mic.</span>
+    </div>
+    <div class="tiles" id="htiles"></div>
     <button class="danger" id="stopBtn">Berhenti berbagi</button>
     <div class="small mut" id="note"></div>
     <div class="small mut" id="tip" hidden>Tips: buat videonya layar penuh di tab itu, supaya yang terkirim cuma videonya, bukan menu situs.</div>
@@ -108,10 +124,13 @@ label.row>input{margin-top:2px}
 <section id="view" hidden>
   <video id="remote" playsinline autoplay muted></video>
   <div id="msg">Menyambung…</div>
+  <div class="tiles" id="vtiles"></div>
   <div id="bar">
     <span class="dot wait" id="vdot"></span>
     <span id="stat" class="small mut" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</span>
     <button id="unmute" class="small" hidden>Nyalakan suara</button>
+    <button id="vmic" class="small media" data-k="audio">Mic</button>
+    <button id="vcam" class="small media" data-k="video">Kamera</button>
     <button id="fs" class="small">Layar penuh</button>
     <button id="leave" class="small">Keluar</button>
   </div>
@@ -175,12 +194,13 @@ function rand(n, abc = 'abcdefghjkmnpqrstuvwxyz23456789') {
 const newRoomId = () => rand(3) + '-' + rand(4);
 
 // ---------- WebSocket dengan sambung ulang otomatis ----------
-let ws = null, wsRetry = 0, active = false, role = null;
+let ws = null, wsRetry = 0, active = false, role = null, msgQ = Promise.resolve();
 function connect(onOpen) {
   const sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   ws = sock;
   sock.onopen = () => { wsRetry = 0; onOpen(); };
-  sock.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } (role === 'host' ? onHostMsg : onViewMsg)(m); };
+  // Pesan diproses berurutan supaya negosiasi ulang tidak saling tumpang tindih
+  sock.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } msgQ = msgQ.then(() => (role === 'host' ? onHostMsg : onViewMsg)(m)).catch((err) => console.warn(err)); };
   sock.onclose = () => {
     if (!active || ws !== sock) return;
     if (role === 'view' && !(vpc && vpc.connectionState === 'connected')) setMsg('Koneksi ke server putus, menyambung ulang…');
@@ -191,11 +211,78 @@ function connect(onOpen) {
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function closeWs() { if (ws) { const s = ws; ws = null; s.onclose = null; try { s.close(); } catch {} } }
 
+// ---------- Mic dan kamera (host maupun penonton) ----------
+// Topologi bintang: kamera/mic penonton dikirim ke host, lalu host meneruskannya ke penonton lain.
+const CAM_BPS = 150e3, MIC_BPS = 32000;
+let myMic = null, myCam = null, soundOn = false;
+
+async function toggleMedia(kind) {
+  const cur = kind === 'audio' ? myMic : myCam;
+  if (cur) cur.stop();
+  let t = null;
+  if (!cur) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia(kind === 'audio'
+        ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }
+        : { video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { max: 15 }, facingMode: 'user' } });
+      t = s.getTracks()[0];
+    } catch { alert(kind === 'audio' ? 'Mic tidak bisa dipakai. Cek izin mic di browser.' : 'Kamera tidak bisa dipakai. Cek izin kamera di browser.'); return; }
+    if (kind === 'audio') unmuteAll(); // menyalakan mic = mau ngobrol, jadi suara orang lain ikut dinyalakan
+  }
+  if (kind === 'audio') myMic = t; else myCam = t;
+  if (role === 'host') syncAll(); else sendMe();
+}
+function stopMedia() {
+  for (const t of [myMic, myCam]) if (t) t.stop();
+  myMic = myCam = null;
+}
+function mediaButtons() {
+  for (const b of document.querySelectorAll('button.media')) b.classList.toggle('primary', !!(b.dataset.k === 'audio' ? myMic : myCam));
+}
+for (const b of document.querySelectorAll('button.media')) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) b.hidden = true;
+  b.onclick = () => toggleMedia(b.dataset.k);
+}
+
+// list: [{key, label, a, v, self}] a/v = track atau null. Tile tanpa kamera jadi label kecil (suaranya tetap diputar).
+function renderTiles(box, list) {
+  mediaButtons();
+  const keep = new Set();
+  for (const it of list) {
+    if (!it.a && !it.v) continue;
+    keep.add(it.key);
+    let el = [...box.children].find((e) => e.dataset.k === it.key);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tile'; el.dataset.k = it.key;
+      el.append(document.createElement('video'), document.createElement('span'));
+      el.firstChild.playsInline = true; el.firstChild.autoplay = true;
+      box.append(el);
+    }
+    const v = el.firstChild, tracks = [it.a, it.v].filter(Boolean);
+    v.muted = !!it.self || !soundOn;
+    const cur = v.srcObject ? v.srcObject.getTracks() : [];
+    if (tracks.length !== cur.length || tracks.some((t) => !cur.includes(t))) { v.srcObject = new MediaStream(tracks); v.play().catch(() => {}); }
+    el.classList.toggle('nocam', !it.v);
+    el.classList.toggle('self', !!it.self);
+    el.lastChild.textContent = it.label + (it.a || it.self ? '' : ' · mic mati');
+  }
+  for (const el of [...box.children]) if (!keep.has(el.dataset.k)) { el.firstChild.srcObject = null; el.remove(); }
+}
+const selfTile = () => (myCam ? [{ key: 'me', label: 'Kamu', v: myCam, self: true }] : []);
+
+function unmuteAll() {
+  soundOn = true;
+  for (const v of document.querySelectorAll('#remote, .tile:not(.self) video')) { v.muted = false; v.play().catch(() => {}); }
+  $('unmute').hidden = true;
+}
+
 // =====================================================================
 // HOST (yang berbagi layar)
 // =====================================================================
 let stream = null, vtrack = null, atrack = null, room = null, hostKey = null;
-const peers = new Map(); // viewerId -> { pc, pending: [], paused, lastBytes }
+const peers = new Map(); // viewerId -> { id, pc, pending, paused, lastBytes, up, slots, free, cam, mic, neg, again }
+const labels = new Map(); let nextNo = 1; // nama penonton tetap sama walau koneksinya dibuat ulang
 
 if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
   $('startBtn').disabled = true;
@@ -227,7 +314,10 @@ async function applyParams(p) {
     if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
     const e = prm.encodings[0];
     e.active = !p.paused; // penonton yang tab-nya tersembunyi tidak dikirimi video
-    if (s.track.kind === 'video') {
+    if (s.track !== vtrack && s.track !== atrack) { // kamera/mic peserta lain
+      if (s.track.kind === 'audio') e.active = true; // obrolan tetap terdengar walau tab penonton tersembunyi
+      e.maxBitrate = s.track.kind === 'audio' ? MIC_BPS : CAM_BPS;
+    } else if (s.track.kind === 'video') {
       e.maxBitrate = pr.bitrate;
       e.maxFramerate = pr.fps;
       e.scaleResolutionDownBy = scaleFor(pr);
@@ -248,29 +338,99 @@ async function applyParams(p) {
 async function createPeer(id) {
   closePeer(id);
   const pc = new RTCPeerConnection({ iceServers });
-  const p = { pc, pending: [], paused: false, lastBytes: 0 };
+  const p = { id, pc, pending: [], paused: false, lastBytes: 0, slots: new Map(), free: [], cam: false, mic: false, neg: false, again: false };
   peers.set(id, p);
+  if (!labels.has(id)) labels.set(id, 'Penonton ' + nextNo++);
   const pr = preset();
   const vt = pc.addTransceiver(vtrack, {
     direction: 'sendonly', streams: [stream],
     sendEncodings: [{ maxBitrate: pr.bitrate, maxFramerate: pr.fps, scaleResolutionDownBy: scaleFor(pr) }],
   });
   preferCodecs(vt);
-  if (atrack) pc.addTransceiver(atrack, { direction: 'sendonly', streams: [stream], sendEncodings: [{ maxBitrate: AUDIO_BPS[content] }] });
+  const at = atrack && pc.addTransceiver(atrack, { direction: 'sendonly', streams: [stream], sendEncodings: [{ maxBitrate: AUDIO_BPS[content] }] });
+  p.scr = [vt, at].filter(Boolean);
+  // Jalur kiriman penonton (mic + kamera). Penonton tinggal replaceTrack, tanpa negosiasi ulang.
+  p.up = { a: pc.addTransceiver('audio', { direction: 'recvonly' }), v: pc.addTransceiver('video', { direction: 'recvonly' }) };
+  slotsFor(p);
   pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'signal', to: id, data: { ice: e.candidate } }); };
-  pc.onconnectionstatechange = updateCount;
-  try {
-    await pc.setLocalDescription(await pc.createOffer());
-    send({ t: 'signal', to: id, data: { sdp: pc.localDescription, mode: content } });
-    await applyParams(p);
-  } catch (e) { console.warn('offer', e); }
+  pc.onconnectionstatechange = () => { updateCount(); if (pc.connectionState === 'connected') renderHostTiles(); };
+  await offer(p, false);
   updateCount();
+}
+
+// Kamera/mic yang sedang menyala: milik host sendiri dan milik penonton.
+function sources() {
+  const list = [];
+  if (myCam || myMic) list.push({ key: 'host', label: 'Host', a: myMic, v: myCam });
+  for (const [id, p] of peers) {
+    if (p.cam || p.mic) list.push({ key: id, label: labels.get(id), a: p.mic ? p.up.a.receiver.track : null, v: p.cam ? p.up.v.receiver.track : null });
+  }
+  return list;
+}
+
+// Pasang kamera/mic peserta lain ke koneksi penonton p. Slot bekas peserta yang pergi dipakai ulang.
+// Hasil true = ada transceiver baru, jadi perlu negosiasi ulang.
+function slotsFor(p) {
+  const want = sources().filter((s) => s.key !== p.id);
+  let added = false;
+  for (const [key, sl] of p.slots) {
+    if (want.some((s) => s.key === key)) continue;
+    sl.a.sender.replaceTrack(null).catch(() => {}); sl.v.sender.replaceTrack(null).catch(() => {});
+    p.slots.delete(key); p.free.push(sl);
+  }
+  for (const s of want) {
+    let sl = p.slots.get(s.key);
+    if (!sl) {
+      sl = p.free.pop();
+      if (!sl) {
+        sl = { a: p.pc.addTransceiver('audio', { direction: 'sendonly', sendEncodings: [{ maxBitrate: MIC_BPS }] }),
+               v: p.pc.addTransceiver('video', { direction: 'sendonly', sendEncodings: [{ maxBitrate: CAM_BPS }] }) };
+        added = true;
+      }
+      p.slots.set(s.key, sl);
+    }
+    sl.a.sender.replaceTrack(s.a).catch(() => {}); sl.v.sender.replaceTrack(s.v).catch(() => {});
+  }
+  return added;
+}
+
+function whoFor(p) {
+  const src = sources();
+  return [...p.slots].map(([key, sl]) => {
+    const s = src.find((x) => x.key === key);
+    return { key, label: s.label, a: sl.a.mid, v: sl.v.mid, cam: !!s.v, mic: !!s.a };
+  });
+}
+
+// Host satu-satunya yang membuat offer. Satu negosiasi berjalan per penonton; perubahan di tengahnya diulang setelah answer.
+async function offer(p, re) {
+  if (re && (p.neg || !p.pc.remoteDescription)) { p.again = true; return; }
+  p.neg = true; p.again = false;
+  try {
+    await p.pc.setLocalDescription(await p.pc.createOffer());
+    send({ t: 'signal', to: p.id, data: { sdp: p.pc.localDescription, mode: content, re, scr: p.scr.map((t) => t.mid), up: { a: p.up.a.mid, v: p.up.v.mid }, who: whoFor(p) } });
+    await applyParams(p);
+  } catch (e) { console.warn('offer', e); p.neg = false; }
+}
+
+function syncAll() {
+  for (const p of peers.values()) {
+    if (slotsFor(p) || p.neg) offer(p, true);
+    else send({ t: 'signal', to: p.id, data: { who: whoFor(p) } });
+    applyParams(p);
+  }
+  renderHostTiles();
+}
+
+function renderHostTiles() {
+  renderTiles($('htiles'), [...selfTile(), ...sources().filter((s) => s.key !== 'host')]);
 }
 
 function closePeer(id) {
   const p = peers.get(id);
   if (p) { try { p.pc.close(); } catch {} peers.delete(id); }
   updateCount();
+  renderHostTiles();
 }
 
 // WebRTC mulai dari ~300 kbps lalu naik pelan, jadi ~10 detik pertama gambarnya kecil (180p).
@@ -294,13 +454,15 @@ async function onHostMsg(m) {
   } else if (m.t === 'viewer') {
     createPeer(m.id);
   } else if (m.t === 'viewer-left') {
-    closePeer(m.id);
+    closePeer(m.id); labels.delete(m.id);
+    syncAll();
   } else if (m.t === 'signal') {
     const d = m.data || {};
     if (d.again) return createPeer(m.from);
     const p = peers.get(m.from);
     if (!p) return;
     if (typeof d.pause === 'boolean') { p.paused = d.pause; return applyParams(p); }
+    if (d.me) { p.cam = !!d.me.cam; p.mic = !!d.me.mic; return syncAll(); }
     if (d.sdp && d.sdp.type === 'answer') {
       try {
         try { await p.pc.setRemoteDescription({ type: 'answer', sdp: withStartBitrate(d.sdp.sdp) }); }
@@ -309,6 +471,8 @@ async function onHostMsg(m) {
         for (const c of p.pending) p.pc.addIceCandidate(c).catch(() => {});
         p.pending = [];
       } catch (e) { console.warn('answer', e); }
+      p.neg = false;
+      if (p.again) offer(p, true);
     } else if (d.ice) {
       if (p.pc.remoteDescription) p.pc.addIceCandidate(d.ice).catch(() => {});
       else p.pending.push(d.ice);
@@ -365,6 +529,7 @@ async function startShare() {
   vtrack = stream.getVideoTracks()[0];
   atrack = stream.getAudioTracks()[0] || null;
   vtrack.addEventListener('ended', stopShare); // tombol "Stop sharing" bawaan browser
+  soundOn = true; // host sudah klik tombol, jadi suara penonton boleh langsung diputar
   setContent(content);
 
   role = 'host';
@@ -387,6 +552,8 @@ function stopShare() {
   active = false; role = null;
   closeWs();
   for (const id of [...peers.keys()]) closePeer(id);
+  stopMedia(); labels.clear(); nextNo = 1;
+  renderTiles($('htiles'), []);
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = vtrack = atrack = null;
   room = hostKey = null;
@@ -413,13 +580,14 @@ $('togglePrev').onclick = () => {
 // PENONTON
 // =====================================================================
 let vpc = null, vpending = [], lastAgain = 0, lastStat = null, vmode = 'text';
+let vscr = [], vup = {}, vwho = []; // mid layar host, mid kiriman kita, daftar kamera/mic peserta lain
 
 // Mode video: buffer lebih besar (≈0,6 dtk) supaya tidak patah-patah di sinyal naik-turun.
 function applyMode(m) {
   vmode = m === 'motion' ? 'motion' : 'text';
   if (!vpc) return;
-  for (const r of vpc.getReceivers()) {
-    try { if ('jitterBufferTarget' in r) r.jitterBufferTarget = vmode === 'motion' ? 600 : null; } catch {}
+  for (const t of vpc.getTransceivers()) { // hanya layar; obrolan tetap tanpa tambahan delay
+    try { if (vscr.includes(t.mid) && 'jitterBufferTarget' in t.receiver) t.receiver.jitterBufferTarget = vmode === 'motion' ? 600 : null; } catch {}
   }
 }
 
@@ -430,7 +598,31 @@ function closeV() {
   if (vpc) { try { vpc.close(); } catch {} vpc = null; }
   $('remote').srcObject = null;
   $('unmute').hidden = true;
+  vwho = [];
+  renderViewTiles();
   setVDot('wait');
+}
+
+function sendMe() {
+  attachUplink();
+  renderViewTiles();
+  if (vpc) send({ t: 'signal', to: 'host', data: { me: { cam: !!myCam, mic: !!myMic } } });
+}
+function attachUplink() {
+  if (!vpc) return;
+  for (const [k, track] of [['a', myMic], ['v', myCam]]) {
+    const tr = vpc.getTransceivers().find((t) => t.mid === vup[k]);
+    if (!tr) continue;
+    tr.sender.replaceTrack(track).catch(() => {});
+    const prm = tr.sender.getParameters();
+    if (prm.encodings && prm.encodings[0]) { prm.encodings[0].maxBitrate = k === 'a' ? MIC_BPS : CAM_BPS; tr.sender.setParameters(prm).catch(() => {}); }
+  }
+}
+function renderViewTiles() {
+  const track = (mid) => { const t = vpc && vpc.getTransceivers().find((x) => x.mid === mid); return t ? t.receiver.track : null; };
+  const list = vwho.map((w) => ({ key: w.key, label: w.label, a: w.mic ? track(w.a) : null, v: w.cam ? track(w.v) : null }));
+  renderTiles($('vtiles'), [...selfTile(), ...list]);
+  if (!soundOn && list.some((w) => w.a)) $('unmute').hidden = false;
 }
 
 function askAgain() {
@@ -466,6 +658,15 @@ async function preferHwDecode(pc) {
   } catch (e) { console.warn('codec pref', e); }
 }
 
+async function answer(pc, d) {
+  vup = d.up || {};
+  for (const t of pc.getTransceivers()) if (t.mid === vup.a || t.mid === vup.v) t.direction = 'sendonly';
+  await pc.setLocalDescription(await pc.createAnswer());
+  send({ t: 'signal', to: 'host', data: { sdp: pc.localDescription } });
+  vwho = d.who || [];
+  sendMe(); // pasang mic/kamera ke jalur kiriman dan kabari host (koneksi baru = host lupa status kita)
+}
+
 async function onViewMsg(m) {
   if (m.t === 'joined') {
     setMsg(m.host ? 'Menyambung ke pembagi layar…' : 'Menunggu pembagi layar mulai…');
@@ -478,16 +679,26 @@ async function onViewMsg(m) {
     }
   } else if (m.t === 'signal') {
     const d = m.data || {};
-    if (d.sdp && d.sdp.type === 'offer') {
+    if (d.sdp && d.sdp.type === 'offer' && d.re && vpc && vpc.signalingState === 'stable') {
+      // Negosiasi ulang di koneksi yang sama (ada kamera/mic peserta baru)
+      try {
+        vscr = d.scr || vscr;
+        await vpc.setRemoteDescription(d.sdp);
+        await answer(vpc, d);
+      } catch (e) { console.warn('re-offer', e); askAgain(); }
+    } else if (d.sdp && d.sdp.type === 'offer') {
       closeV();
       const pc = vpc = new RTCPeerConnection({ iceServers });
       vpending = [];
+      vscr = d.scr || [];
       pc.ontrack = (e) => {
+        if (vscr.length && !vscr.includes(e.transceiver.mid)) return; // kamera/mic peserta, diatur lewat who
         const v = $('remote');
         const s = e.streams[0] || (v.srcObject instanceof MediaStream ? v.srcObject : new MediaStream());
         if (!e.streams[0]) s.addTrack(e.track);
         if (v.srcObject !== s) v.srcObject = s;
-        if (e.track.kind === 'audio') $('unmute').hidden = false;
+        if (e.track.kind === 'audio' && !soundOn) $('unmute').hidden = false;
+        v.muted = !soundOn;
         v.play().catch(() => {});
       };
       pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'signal', to: 'host', data: { ice: e.candidate } }); };
@@ -509,12 +720,14 @@ async function onViewMsg(m) {
         await pc.setRemoteDescription(d.sdp);
         applyMode(d.mode || vmode);
         await preferHwDecode(pc);
-        await pc.setLocalDescription(await pc.createAnswer());
-        send({ t: 'signal', to: 'host', data: { sdp: pc.localDescription } });
+        await answer(pc, d);
         for (const c of vpending) pc.addIceCandidate(c).catch(() => {});
         vpending = [];
         if (document.hidden && !document.pictureInPictureElement) send({ t: 'signal', to: 'host', data: { pause: true } });
       } catch (e) { console.warn('offer', e); askAgain(); }
+    } else if (d.who) {
+      vwho = d.who;
+      renderViewTiles();
     } else if (d.mode) {
       applyMode(d.mode);
     } else if (d.ice) {
@@ -537,7 +750,7 @@ function startView(code) {
 
 function leaveView() {
   active = false; role = null;
-  closeWs(); closeV();
+  closeWs(); closeV(); stopMedia(); renderViewTiles();
   history.replaceState(null, '', location.pathname);
   show('home');
 }
@@ -560,7 +773,7 @@ setInterval(async () => {
     st.forEach((r) => {
       if (r.type === 'inbound-rtp') {
         bytes += r.bytesReceived || 0;
-        if (r.kind === 'video') { w = r.frameWidth || 0; h = r.frameHeight || 0; fps = r.framesPerSecond || 0; codec = (codecs[r.codecId] || '').replace('video/', ''); }
+        if (r.kind === 'video' && (!r.mid || !vscr.length || vscr.includes(r.mid))) { w = r.frameWidth || 0; h = r.frameHeight || 0; fps = r.framesPerSecond || 0; codec = (codecs[r.codecId] || '').replace('video/', ''); }
       }
     });
     const now = performance.now();
@@ -601,7 +814,7 @@ $('fs').onclick = () => {
   else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
   else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone
 };
-$('unmute').onclick = () => { $('remote').muted = false; $('remote').play().catch(() => {}); $('unmute').hidden = true; };
+$('unmute').onclick = unmuteAll;
 $('leave').onclick = leaveView;
 
 $('joinForm').onsubmit = (e) => {
