@@ -180,4 +180,11 @@ for (const b of document.querySelectorAll('button.media')) {
   b.onclick = () => toggleMedia(b.dataset.k);
 }
 fillLegends();
+const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+function paintTheme() {
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = isDark() ? '#141313' : '#ffffff';
+  for (const b of document.querySelectorAll('.theme')) b.ariaLabel = isDark() ? 'Switch to light mode' : 'Switch to dark mode';
+}
+for (const b of document.querySelectorAll('.theme')) b.onclick = () => { localStorage.theme = document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; paintTheme(); };
+paintTheme();
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

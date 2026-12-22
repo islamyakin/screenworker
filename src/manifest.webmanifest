@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "GR Antosan",
-  "short_name": "GR Antosan",
+  "name": "Kino",
+  "short_name": "Kino",
   "description": "Lightweight screen sharing that saves data.",
   "start_url": "/",
   "scope": "/",

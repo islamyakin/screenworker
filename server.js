@@ -97,7 +97,7 @@ build().then(({ host, view }) => {
   pages.host = prepare(host, TYPES['.html']);
   pages.view = prepare(view, TYPES['.html']);
   for (const f of FILES) files.set('/' + f, prepare(fs.readFileSync(path.join(SRC, f)), TYPES[path.extname(f)]));
-  server.listen(PORT, () => console.log(`Layar jalan di http://localhost:${PORT}`));
+  server.listen(PORT, () => console.log(`Kino jalan di http://localhost:${PORT}`));
 });
 
 function shutdown() {

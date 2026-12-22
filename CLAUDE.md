@@ -1,6 +1,6 @@
-# Layar
+# Kino
 
-Webapp berbagi layar yang minimalis, mirip Google Meet tapi jauh lebih sederhana, untuk pengguna dengan internet kecil. Satu orang membagikan layar (host), yang lain menonton lewat link. Tanpa akun, tanpa instal.
+Kino adalah webapp berbagi layar yang minimalis, mirip Google Meet tapi jauh lebih sederhana, untuk pengguna dengan internet kecil. Satu orang membagikan layar (host), yang lain menonton lewat link. Tanpa akun, tanpa instal.
 
 Pemakaian utama pemiliknya adalah berbagi tab vidio.com (video sampai 1080p) untuk nonton bareng. Sudah dicek bahwa vidio tidak tampil hitam saat dibagikan lewat Google Meet. Karena Layar memakai API capture yang sama (`getDisplayMedia`), hasilnya juga tidak hitam selama browser dan laptopnya sama.
 
@@ -161,7 +161,7 @@ Catatan tes. Di headless, tab di belakang dianggap `document.hidden`, jadi fitur
 - **Tanpa WebGL/WASM untuk encoding.** Encoder bawaan browser memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat daripada encoder WASM. WebGL/WASM baru relevan untuk fitur seperti crop area, blur bagian sensitif, atau upscaling di sisi penonton.
 - **Tanpa chunking/HLS manual.** Model WebRTC cocok untuk nonton bareng beberapa orang dengan delay di bawah 1 detik. HLS/DASH baru relevan untuk ribuan penonton (delay 5–30 detik, butuh server lebih berat).
 - **Frontend tanpa framework**, dipecah per peran di `src/` lalu digabung + minify oleh `build.js` (html-minifier-terser). Penonton hanya mengunduh kode penonton, jadi halaman kecil dan cepat dibuka di sinyal jelek.
-- **Tampilan mengikuti DuoCast**, design system dari project Stitch pemilik (Couples Screen Sharing App, `DESIGN.md` di sana). Swiss editorial monokrom, hitam di atas putih, garis hairline 1px `#C8C5CB`, sudut tajam 2px, tanpa bayangan, merah `#BA1A1A` untuk Stop/Leave, hijau/oranye hanya untuk titik status, plus palet gelapnya untuk `prefers-color-scheme: dark`. Font Inter dan Red Hat Mono dari mockup diganti font sistem dan monospace sistem supaya halaman tetap ringan di sinyal jelek. Fitur di mockup yang tidak ada di Layar (pilihan Netflix/YouTube, kontrol putar/timeline, Queue/History/Settings, indikator sync) sengaja tidak dibuat
+- **Tampilan mengikuti DuoCast**, design system dari project Stitch pemilik (Couples Screen Sharing App, `DESIGN.md` di sana). Swiss editorial monokrom, hitam di atas putih, garis hairline 1px `#C8C5CB`, sudut tajam 2px, tanpa bayangan, merah `#BA1A1A` untuk Stop/Leave, hijau/oranye hanya untuk titik status, plus palet gelapnya. Awalnya mengikuti `prefers-color-scheme`, lalu tombol `.theme` di header (kedua halaman) memaksa terang/gelap lewat `data-theme` di `<html>`, disimpan di localStorage `theme`. Script kecil di `<head>` memasang `data-theme` sebelum halaman digambar supaya tidak berkedip. Font Inter dan Red Hat Mono dari mockup diganti font sistem dan monospace sistem supaya halaman tetap ringan di sinyal jelek. Fitur di mockup yang tidak ada di Layar (pilihan Netflix/YouTube, kontrol putar/timeline, Queue/History/Settings, indikator sync) sengaja tidak dibuat
 
 ## Ide lanjutan yang sudah dibahas
 

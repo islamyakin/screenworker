@@ -4,23 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>GR Antosan</title>
+<title>Kino</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="GR Antosan">
+<meta name="apple-mobile-web-app-title" content="Kino">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141313" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="style.css">
+<script>if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;</script>
 </head>
 <body>
 
 <section id="view" hidden>
   <header class="top">
-    <div class="row"><span class="mark">LAYAR</span><span class="mono mut">(Watching)</span></div>
-    <span class="mono mut" id="vroom"></span>
+    <div class="row"><span class="mark">KINO</span><span class="mono mut">(Watching)</span></div>
+    <div class="row"><span class="mono mut" id="vroom"></span><button class="small theme" aria-label="Toggle dark mode"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M128 32a96 96 0 0 1 0 192z" style="fill:currentColor"/></svg></button></div>
   </header>
 
   <div class="stage">

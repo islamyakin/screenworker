@@ -4,25 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>GR Antosan</title>
+<title>Kino</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="GR Antosan">
+<meta name="apple-mobile-web-app-title" content="Kino">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141313" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="style.css">
+<script>if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;</script>
 </head>
 <body>
 
 <section id="home">
   <div class="page">
     <header class="top">
-      <div class="row"><a class="mark" href="/">LAYAR</a><span class="mono mut">(Screen share)</span></div>
-      <div id="installRow" hidden>
-        <button class="small" id="installBtn"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M128 32v128m-48-48 48 48 48-48M40 168v32a16 16 0 0 0 16 16h144a16 16 0 0 0 16-16v-32"/></svg>Install app</button>
+      <div class="row"><a class="mark" href="/">KINO</a><span class="mono mut">(Screen share)</span></div>
+      <div class="row">
+        <button class="small" id="installBtn" hidden><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M128 32v128m-48-48 48 48 48-48M40 168v32a16 16 0 0 0 16 16h144a16 16 0 0 0 16-16v-32"/></svg>Install app</button>
+        <button class="small theme" aria-label="Toggle dark mode"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M128 32a96 96 0 0 1 0 192z" style="fill:currentColor"/></svg></button>
       </div>
     </header>
 
@@ -51,8 +53,8 @@
 <section id="host" hidden>
   <div class="page">
     <header class="top">
-      <div class="row"><span class="mark">LAYAR</span><span class="mono mut">(Sharing)</span></div>
-      <div class="row mono"><span class="row"><span class="dot on" id="hdot"></span><span id="hstate">Sharing</span></span><span id="count" class="mut">0 viewers</span></div>
+      <div class="row"><span class="mark">KINO</span><span class="mono mut">(Sharing)</span></div>
+      <div class="row mono"><span class="row"><span class="dot on" id="hdot"></span><span id="hstate">Sharing</span></span><span id="count" class="mut">0 viewers</span><button class="small theme" aria-label="Toggle dark mode"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M128 32a96 96 0 0 1 0 192z" style="fill:currentColor"/></svg></button></div>
     </header>
 
     <main class="duo">

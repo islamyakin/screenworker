@@ -1,4 +1,4 @@
-# Layar
+# Kino
 
 Berbagi layar yang ringan buat internet pas-pasan. Satu orang membagikan layar, yang lain cukup buka link. Tanpa akun, tanpa instal.
 
@@ -12,8 +12,8 @@ npm start            # http://localhost:8080
 Atau pakai Docker:
 
 ```bash
-docker build -t layar .
-docker run -p 8080:8080 layar
+docker build -t kino .
+docker run -p 8080:8080 kino
 ```
 
 Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan share screen di halaman yang aman.
@@ -31,7 +31,7 @@ Host dan penonton bisa menyalakan mic dan kamera seperti di Google Meet, lewat t
 
 - Kamera dan mic penonton dikirim ke host, lalu host meneruskannya ke penonton lain. Artinya upload host bertambah sekitar 180 kbps per penonton untuk tiap orang yang kameranya nyala.
 - Menyalakan mic otomatis menyalakan suara orang lain juga.
-- Di layar penonton, kotak kamera bisa digeser ke mana saja dengan jari atau mouse. Posisinya diingat.
+- Saat layar penuh, kotak kamera di layar penonton bisa digeser ke mana saja dengan jari atau mouse. Posisinya diingat.
 - Pakai earphone, terutama host, supaya suara video yang dibagikan tidak ikut masuk ke mic.
 - Tab penonton yang disembunyikan tetap menerima suara obrolan, hanya videonya yang dijeda.
 

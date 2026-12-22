@@ -422,14 +422,14 @@ let installPrompt = null;
 addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   installPrompt = e;
-  $('installRow').hidden = false;
+  $('installBtn').hidden = false;
 });
-addEventListener('appinstalled', () => { $('installRow').hidden = true; });
+addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
 $('installBtn').onclick = async () => {
   installPrompt.prompt();
   await installPrompt.userChoice;
   installPrompt = null;
-  $('installRow').hidden = true;
+  $('installBtn').hidden = true;
 };
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIos = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
