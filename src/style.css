@@ -102,7 +102,11 @@ label.row{flex-wrap:nowrap;cursor:pointer}
 
 #dframe{position:absolute;inset:0;container-type:size;display:flex;align-items:center;justify-content:center;gap:3cqw;background:#0b0b1e;transition:background .3s}
 .dbox{position:relative;width:min(44cqw,106cqh);aspect-ratio:4/3;overflow:hidden;border-radius:2px;background:rgba(0,0,0,.35)}
-.dbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#dframe .dbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dframe.scene .dbox{background:none}
+#dframe.scene .dbox video,#dframe.scene .dbox>span{visibility:hidden}
+#dframe:not(.scene) #scene{display:none}
 #meBox video{transform:scaleX(-1)}
 .dbox>span{position:absolute;left:8px;bottom:8px;z-index:1;padding:2px 8px;font:600 12px/18px var(--sans);color:#fff;background:rgba(0,0,0,.55)}
 .dbox.off video{visibility:hidden}
@@ -121,6 +125,7 @@ label.row{flex-wrap:nowrap;cursor:pointer}
   .screen{min-height:auto}
   .vbox{flex:none;aspect-ratio:16/9}
   #duet .vbox{aspect-ratio:3/4}
+  #duet .vbox:has(.scene){aspect-ratio:1/1}
   #dframe{flex-direction:column}
   .dbox{width:min(88cqw,58cqh)}
   #vtiles,#htiles{display:grid;grid-template-columns:1fr 1fr;overflow:visible;min-height:auto}

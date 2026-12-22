@@ -39,6 +39,8 @@ Host dan penonton bisa menyalakan mic dan kamera seperti di Google Meet, lewat t
 
 Tombol Start a duet di beranda membuat ruang khusus berdua. Kirim link-nya ke pasangan, lalu kamera kalian tampil berdampingan dalam satu bingkai. Latarnya bisa dipilih dari beberapa warna atau foto sendiri lewat tombol Background, dan pasangan melihat latar yang sama. Orang ketiga yang membuka link akan ditolak. Duet tidak butuh berbagi layar, jadi bisa dari HP.
 
+Mode Same scene (nyala dari awal, bisa dimatikan di panel Background) memotong kalian berdua dari ruangan masing-masing lalu menaruhnya berdampingan di atas latar yang sama, seperti berada di satu tempat. Pemotongannya jalan di perangkat sendiri pakai MediaPipe, modelnya diunduh sekali (sekitar 4 MB) lalu tersimpan. Kalau HP terasa berat, matikan mode ini supaya kembali ke dua kotak kamera.
+
 ## Kualitas dan grafik lag
 
 - Host memilih kualitas untuk semua penonton. Tiap penonton juga bisa memilih sendiri lewat panel yang muncul saat tombol kualitas di bar bawah diketuk (misalnya "Normal ▾ · 1,2 Mbps · 720p · 30 fps · AV1"). Di HP tombol ini dapat baris sendiri di atas tombol lain supaya tidak terpotong. Yang dikirim ke penonton itu adalah yang lebih rendah di antara keduanya.

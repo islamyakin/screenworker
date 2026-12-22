@@ -28,7 +28,13 @@ const bgOf = (pg) => pg.$eval('#dframe', e => e.style.background);
   ok(await a.$eval('#selfv', v => v.videoWidth > 0), 'kamera sendiri tampil');
   ok(await a.$eval('#remote', v => !v.muted) && await a.$eval('#unmute', e => e.hidden), 'suara pasangan langsung terdengar tanpa tombol Turn on sound');
 
+  const sc = await waitFor(() => a.evaluate(() => typeof sceneFrames === 'number' && sceneFrames > 20 && document.getElementById('dframe').classList.contains('scene')), 40000);
+  ok(sc >= 0, `satu adegan: model pemotong orang termuat dan menggambar (${sc} ms, ${await a.evaluate(() => sceneFrames)} frame)`);
+  ok(await a.$eval('#selfv', v => getComputedStyle(v).visibility === 'hidden'), 'satu adegan: kotak kamera disembunyikan, orang digambar di kanvas');
   await a.$eval('#bgBtn', e => e.click());
+  await a.$eval('#sceneOn', e => e.click());
+  ok(!(await a.$eval('#dframe', e => e.classList.contains('scene'))) && await a.$eval('#selfv', v => getComputedStyle(v).visibility === 'visible'), 'satu adegan bisa dimatikan, kembali ke dua kotak');
+  await a.$eval('#sceneOn', e => e.click());
   await a.$eval('#swatches [data-bg="ocean"]', e => e.click());
   ok(await waitFor(async () => (await bgOf(b)) === (await bgOf(a)) && (await bgOf(a)).includes('gradient'), 5000) >= 0, 'latar pilihan A ikut tampil di B: ' + await bgOf(b));
 

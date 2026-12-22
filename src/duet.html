@@ -32,6 +32,7 @@
       </header>
       <div class="vbox">
         <div id="dframe">
+          <canvas id="scene"></canvas>
           <div class="dbox" id="meBox" data-off="Camera off"><video id="selfv" playsinline autoplay muted></video><span>You</span></div>
           <div class="dbox off" id="youBox" data-off=""><video id="remote" playsinline autoplay></video><span id="youLabel">Partner</span><div class="msg" id="dmsg">Waiting for your partner.<br>Send them the link.</div></div>
         </div>
@@ -39,6 +40,8 @@
       <div id="dpick" class="info stack" hidden>
         <b>Background</b>
         <div class="swatches" id="swatches"></div>
+        <label class="row small"><input type="checkbox" id="sceneOn"> Same scene: cut you both out of your rooms</label>
+        <div class="small mut" id="sceneNote"></div>
         <div class="row"><button id="bgUp" class="small">Upload image</button><input type="file" id="bgFile" accept="image/*" hidden><span class="small mut">Your partner sees the same background.</span></div>
       </div>
     </article>

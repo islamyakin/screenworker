@@ -11,6 +11,9 @@ const BGS = {
   paper: '#f7f3f2',
   ink: '#0e0e0e',
 };
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
+const SEG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite';
+const SCENE_FPS = 20;
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const validBg = (v) => typeof v === 'string' && (v in BGS || (v.length < 250e3 && IMG_RE.test(v)));
 
@@ -152,6 +155,91 @@ async function uploadBg(file) {
   } catch { alert("Can't open that image."); }
 }
 
+let segmenter = null, segLoad = null, sceneOn = store.get('dscene', '1') === '1', sceneFrames = 0, lastDraw = 0;
+const cuts = [0, 1].map(() => ({ c: document.createElement('canvas'), m: document.createElement('canvas'), img: null, box: null }));
+
+async function loadSegmenter() {
+  const { FilesetResolver, ImageSegmenter } = await import(MP + '/vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+  const make = (delegate) => ImageSegmenter.createFromOptions(files, {
+    baseOptions: { modelAssetPath: SEG_MODEL, delegate }, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false,
+  });
+  return make('GPU').catch(() => make('CPU'));
+}
+function setScene(on) {
+  sceneOn = on;
+  store.set('dscene', on ? '1' : '0');
+  $('sceneOn').checked = on;
+  if (!on) { $('dframe').classList.remove('scene'); $('sceneNote').textContent = ''; return; }
+  if (segmenter) { $('dframe').classList.add('scene'); return requestAnimationFrame(drawScene); }
+  $('sceneNote').textContent = 'Loading (about 4 MB, first time only)…';
+  segLoad = segLoad || loadSegmenter();
+  segLoad.then((s) => {
+    segmenter = s;
+    $('sceneNote').textContent = '';
+    if (sceneOn) { $('dframe').classList.add('scene'); requestAnimationFrame(drawScene); }
+  }).catch(() => { segLoad = null; $('sceneNote').textContent = "Same scene isn't available on this device."; setSceneOff(); });
+}
+function setSceneOff() { sceneOn = false; $('sceneOn').checked = false; $('dframe').classList.remove('scene'); }
+
+function cutout(video, o) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || video.readyState < 2) return null;
+  segmenter.segment(video, (r) => {
+    const masks = r.confidenceMasks;
+    if (!masks || !masks.length) return;
+    const mask = masks[masks.length - 1], w = mask.width, h = mask.height, f = mask.getAsFloat32Array();
+    if (o.m.width !== w || o.m.height !== h || !o.img) { o.m.width = w; o.m.height = h; o.img = new ImageData(w, h); }
+    const d = o.img.data;
+    let x0 = w, x1 = -1, y0 = h;
+    for (let i = 0; i < f.length; i++) {
+      const t = Math.min(1, Math.max(0, (f[i] - 0.3) / 0.4));
+      d[i * 4 + 3] = t * t * (3 - 2 * t) * 255;
+      if (f[i] > 0.5) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
+    }
+    o.m.getContext('2d').putImageData(o.img, 0, 0);
+    if (x1 - x0 < w * 0.05) { o.box = null; return; }
+    const nb = { x0: x0 / w, x1: (x1 + 1) / w, y0: y0 / h }, ob = o.box;
+    o.box = ob ? { x0: ob.x0 + (nb.x0 - ob.x0) * 0.3, x1: ob.x1 + (nb.x1 - ob.x1) * 0.3, y0: ob.y0 + (nb.y0 - ob.y0) * 0.3 } : nb;
+  });
+  if (o.c.width !== vw || o.c.height !== vh) { o.c.width = vw; o.c.height = vh; }
+  const g = o.c.getContext('2d');
+  g.globalCompositeOperation = 'copy';
+  g.drawImage(video, 0, 0, vw, vh);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(o.m, 0, 0, vw, vh);
+  g.globalCompositeOperation = 'source-over';
+  return o.c;
+}
+function drawScene(now) {
+  if (!sceneOn || !segmenter) return;
+  requestAnimationFrame(drawScene);
+  if (now - lastDraw < 1000 / SCENE_FPS) return;
+  lastDraw = now;
+  const cv = $('scene'), f = $('dframe'), dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = Math.round(f.clientWidth * dpr), H = Math.round(f.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  const me = { v: $('selfv'), on: !!myCam, mirror: true };
+  const you = { v: $('remote'), on: isLive(pc) && !$('youBox').classList.contains('off'), mirror: false };
+  const slots = role === 'view' ? [you, me] : [me, you];
+  slots.forEach((s, i) => {
+    if (!s.on) return;
+    const c = cutout(s.v, cuts[i]), b = cuts[i].box;
+    if (!c || !b) return;
+    const pad = 0.04, bx0 = Math.max(0, b.x0 - pad), bx1 = Math.min(1, b.x1 + pad), by0 = Math.max(0, b.y0 - pad);
+    const sx = bx0 * c.width, sw = (bx1 - bx0) * c.width, sy = by0 * c.height, sh = c.height - sy;
+    const k = Math.min((H * 0.9) / sh, (W * 0.6) / sw), dw = sw * k, dh = sh * k;
+    const x = (i ? 0.7 : 0.3) * W - dw / 2, y = H - dh;
+    g.save();
+    if (s.mirror) { g.translate(x + dw, y); g.scale(-1, 1); g.drawImage(c, sx, sy, sw, sh, 0, 0, dw, dh); }
+    else g.drawImage(c, sx, sy, sw, sh, x, y, dw, dh);
+    g.restore();
+  });
+  sceneFrames++;
+}
+
 function start() {
   active = true; role = null;
   connect(() => { role = null; send({ t: 'host', room, key: hostKey() }); });
@@ -231,6 +319,7 @@ for (const [k, css] of Object.entries(BGS)) {
 }
 $('bgBtn').onclick = () => { $('dpick').hidden = !$('dpick').hidden; showBar(); };
 $('bgUp').onclick = () => $('bgFile').click();
+$('sceneOn').onchange = () => setScene($('sceneOn').checked);
 $('bgFile').onchange = () => { const f = $('bgFile').files[0]; $('bgFile').value = ''; if (f) uploadBg(f); };
 $('dcopy').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); } catch {}
@@ -248,6 +337,7 @@ else {
   $('droom').textContent = 'ROOM ' + code;
   applyBg(bg);
   showSelf();
+  setScene(sceneOn);
   start();
   (async () => { await toggleMedia('video'); await toggleMedia('audio'); })();
 }
