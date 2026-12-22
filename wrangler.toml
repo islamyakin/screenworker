@@ -1,4 +1,4 @@
-name = "wandering-rain-0937"
+name = "screenworker"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 

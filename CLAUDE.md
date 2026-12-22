@@ -11,7 +11,7 @@ Bahasa UI dan dokumentasi adalah bahasa Indonesia yang santai dan natural. Hinda
 ```
 server.js            server HTTP + signaling WebSocket (Node, satu dependency: ws)
 worker.js            versi Cloudflare Workers dari server.js (signaling di satu Durable Object)
-wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang wandering-rain-0937)
+wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang screenworker)
 public/_headers      header keamanan untuk Static Assets Cloudflare
 public/index.html    seluruh frontend dalam satu file (HTML + CSS + JS, tanpa build step)
 tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless
