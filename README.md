@@ -124,7 +124,18 @@ Bisa juga deploy otomatis dari GitHub. Buka worker-nya di dashboard Cloudflare, 
 
 Nama worker diatur di `name` pada [wrangler.toml](wrangler.toml), dan harus sama dengan nama worker di dashboard. Kalau beda, deploy akan membuat worker baru dengan URL lain.
 
-Env diatur di `[vars]` pada `wrangler.toml` (`MAX_VIEWERS`, `STUN_URLS`, `TURN_URLS`, `TURN_USER`). Yang rahasia jangan ditulis di file, simpan sebagai secret
+TURN paling gampang pakai layanan TURN Cloudflare sendiri. Tanpa TURN, penonton yang pakai data seluler biasanya macet di "Menyambungkan…". Caranya
+1. Di dashboard Cloudflare, buka Realtime lalu TURN Server, dan buat TURN key. Catat key ID dan API token-nya (token cuma ditampilkan sekali)
+2. Simpan keduanya sebagai secret
+
+```bash
+npx wrangler secret put CF_TURN_KEY_ID
+npx wrangler secret put CF_TURN_KEY_API_TOKEN
+```
+
+Setelah itu `/config` otomatis membuat kredensial TURN yang berlaku 24 jam. Kalau secret belum diisi atau API-nya gagal, `/config` kembali ke STUN saja. Gratis 1.000 GB per bulan, lalu $0,05 per GB. Yang dihitung hanya penonton yang memang lewat relay, sekitar 540 MB per jam di preset video Normal.
+
+Env lainnya diatur di `[vars]` pada `wrangler.toml` (`MAX_VIEWERS`, `STUN_URLS`, `TURN_URLS`, `TURN_USER`). Yang rahasia jangan ditulis di file, simpan sebagai secret
 
 ```bash
 npx wrangler secret put TURN_SECRET

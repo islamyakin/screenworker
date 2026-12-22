@@ -42,6 +42,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Topologi mesh, host membuat satu `RTCPeerConnection` per penonton. Upload host = bitrate × jumlah penonton. Batas default `MAX_VIEWERS=12`.
 - Hanya host yang membuat offer. Penonton selalu menjawab, jadi tidak perlu "perfect negotiation".
 - Kompresi dan pemecahan paket tidak dikerjakan manual. Encoder WebRTC (VP9) yang mengompres, RTP yang memecah paket, dan congestion control bawaan yang menyesuaikan kualitas.
+- Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. Penonton HP data seluler terbukti macet di "Menyambungkan…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
 - Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Ukurannya sekitar 7 KB lewat kabel. Di Cloudflare, kompresi dan ETag diurus Static Assets.
 

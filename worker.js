@@ -7,6 +7,18 @@ const ROOM_RE = /^[a-z0-9-]{4,40}$/;
 const MAX_PAYLOAD = 64 * 1024;
 
 export async function iceServers(env) {
+  // TURN Cloudflare (Realtime). Penonton di data seluler/CGNAT butuh relay ini.
+  if (env.CF_TURN_KEY_ID && env.CF_TURN_KEY_API_TOKEN) {
+    try {
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.CF_TURN_KEY_ID}/credentials/generate-ice-servers`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.CF_TURN_KEY_API_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ ttl: 86400 }),
+      });
+      if (r.ok) return (await r.json()).iceServers;
+      console.error('turn cloudflare', r.status, await r.text());
+    } catch (e) { console.error('turn cloudflare', e); }
+  }
   const list = [{ urls: (env.STUN_URLS || 'stun:stun.l.google.com:19302').split(',') }];
   if (env.TURN_URLS) {
     const urls = env.TURN_URLS.split(',');

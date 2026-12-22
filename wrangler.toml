@@ -19,4 +19,7 @@ new_sqlite_classes = ["Signal"]
 MAX_VIEWERS = "12"
 # STUN_URLS = "stun:stun.l.google.com:19302"
 # TURN_URLS = "turn:turn.contoh.id:3478?transport=udp,turns:turn.contoh.id:5349"
-# Rahasia jangan ditaruh di sini, pakai: npx wrangler secret put TURN_SECRET
+# Rahasia jangan ditaruh di sini. Untuk TURN Cloudflare (disarankan), pakai
+#   npx wrangler secret put CF_TURN_KEY_ID
+#   npx wrangler secret put CF_TURN_KEY_API_TOKEN
+# Kalau dua secret itu ada, TURN_URLS/TURN_SECRET diabaikan.
