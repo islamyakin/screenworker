@@ -1,0 +1,120 @@
+# Layar
+
+Berbagi layar yang ringan buat internet pas-pasan. Satu orang membagikan layar, yang lain cukup buka link. Tanpa akun, tanpa instal.
+
+## Cara jalanin
+
+```bash
+npm install
+npm start            # http://localhost:8080
+```
+
+Atau pakai Docker:
+
+```bash
+docker build -t layar .
+docker run -p 8080:8080 layar
+```
+
+Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan share screen di halaman yang aman.
+
+## Cara kerjanya
+
+- Server cuma jadi "mak comblang" (signaling lewat WebSocket). Video **tidak lewat server**, tapi langsung dari pembagi ke penonton lewat WebRTC (peer-to-peer). Jadi server bisa VPS paling kecil.
+- Halaman web cuma satu file, sekitar 7 KB setelah dikompres (brotli/gzip + ETag), jadi cepat dibuka walau sinyal jelek.
+- Topologi mesh, artinya pembagi mengirim satu aliran ke tiap penonton. Cocok untuk kelas kecil atau rapat sampai sekitar 10 orang.
+
+## Trik hemat bandwidth yang dipakai
+
+| Trik | Efeknya |
+|---|---|
+| Preset bitrate yang dikunci (Hemat 150 kbps, Normal 400 kbps, Jernih 1 Mbps) | Pemakaian data bisa diprediksi |
+| fps rendah (5/10/15) | Slide dan dokumen tidak butuh 30 fps |
+| `contentHint = "text"` + `maintain-resolution` | Saat jaringan drop, yang turun fps-nya, teks tetap tajam |
+| Prioritas codec VP9 (lalu AV1, VP8, H264) | VP9 punya mode screen content, efisien untuk teks |
+| Jeda otomatis | Kalau penonton pindah tab, pembagi berhenti mengirim ke dia |
+| Pratinjau bisa dimatikan | CPU laptop pembagi lebih ringan |
+| Audio mati secara default | Kalau dinyalakan, Opus dibatasi 32 kbps |
+
+Hasil tes di Chrome dengan layar berisi teks penuh, mode Hemat menghasilkan 1280×720, 5 fps, VP9, sekitar 120 sampai 135 kbps per penonton, dan teksnya masih terbaca jelas.
+
+Perkiraan kuota penonton per jam
+
+- Hemat sekitar 65 MB
+- Normal sekitar 180 MB
+- Jernih sekitar 450 MB
+
+## Mode video (nonton bareng, siaran, film)
+
+Pilih "Video / gerak" sebelum mulai. Presetnya beda dari mode dokumen
+
+| Preset | Resolusi | fps | Bitrate | Kuota penonton per jam |
+|---|---|---|---|---|
+| Hemat | 480p | 24 | ~500 kbps | ~250 MB |
+| Normal | 720p | 30 | ~1,2 Mbps | ~570 MB |
+| Jernih | 1080p | 30 | ~2,5 Mbps | ~1,1 GB |
+
+Sudah termasuk audio 64 kbps. Hasil tes dengan sumber 1080p30 yang banyak gerak cocok dengan tabel (550 kbps / 1270 kbps / 2594 kbps).
+
+Yang berubah otomatis di mode video
+- Saat jaringan turun, resolusi yang dikorbankan, fps tetap lancar
+- Penonton memakai buffer ~0,6 detik supaya gambar tidak patah-patah saat sinyal naik-turun (delay sedikit, tidak masalah untuk nonton)
+- Suara ikut dicentang, dan pemilih "Tab" muncul duluan. Di Chrome/Edge, pilih tab videonya lalu centang "Bagikan audio tab"
+
+Hal yang perlu diingat
+- Buat video layar penuh di tab sumber, supaya resolusi tidak terbuang untuk menu situs
+- Upload pembagi dikali jumlah penonton. Normal dengan 3 penonton butuh sekitar 4 Mbps upload, belum termasuk download untuk nonton videonya sendiri
+- Konten yang dilindungi DRM bisa tampil hitam saat dibagikan
+
+## TURN server (penting untuk produksi)
+
+Sekitar 10 sampai 20% koneksi (jaringan kantor, kampus, dan beberapa operator seluler yang pakai CGNAT ketat) tidak bisa tersambung langsung. Mereka butuh TURN sebagai relay. Pasang coturn, lalu atur env
+
+```bash
+TURN_URLS=turn:turn.domainmu.id:3478,turns:turn.domainmu.id:5349
+TURN_SECRET=rahasia-yang-sama-dengan-static-auth-secret-coturn
+```
+
+Contoh `turnserver.conf` minimal
+
+```
+listening-port=3478
+tls-listening-port=5349
+use-auth-secret
+static-auth-secret=rahasia-yang-sama
+realm=domainmu.id
+cert=/etc/letsencrypt/live/turn.domainmu.id/fullchain.pem
+pkey=/etc/letsencrypt/live/turn.domainmu.id/privkey.pem
+```
+
+Kalau tidak pakai secret, bisa juga `TURN_USER` dan `TURN_PASS` statis.
+
+## Env lainnya
+
+| Env | Default | Keterangan |
+|---|---|---|
+| `PORT` | 8080 | Port HTTP |
+| `MAX_VIEWERS` | 12 | Batas penonton per ruang (mesh) |
+| `STUN_URLS` | `stun:stun.l.google.com:19302` | Pisahkan dengan koma |
+
+## Contoh nginx (HTTPS + WebSocket)
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 3600s;
+}
+```
+
+## Batasan dan langkah berikutnya
+
+- **Lebih dari ~10 penonton** sebaiknya ganti mesh ke SFU (LiveKit atau mediasoup). Pembagi cukup upload sekali, server yang menggandakan. Dengan simulcast/SVC, penonton yang sinyalnya jelek bisa dapat lapisan kualitas lebih rendah tanpa menurunkan kualitas penonton lain.
+- **Berbagi layar dari HP** belum didukung kebanyakan browser mobile. Menonton dari HP tetap bisa.
+- Kualitas saat ini sama untuk semua penonton. Di mesh sebenarnya bisa diatur per penonton, karena tiap penonton punya koneksi sendiri. Ini bisa jadi fitur lanjutan.
+
+## Soal WebGL/WASM
+
+Sengaja tidak dipakai untuk encoding. Encoder bawaan browser (lewat WebRTC) sudah memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat CPU dan data dibanding encoder WASM. WebGL/WASM baru berguna kalau nanti mau menambah fitur seperti crop area tertentu, blur bagian sensitif, atau upscaling di sisi penonton.

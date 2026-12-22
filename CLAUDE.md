@@ -1,0 +1,110 @@
+# Layar
+
+Webapp berbagi layar yang minimalis, mirip Google Meet tapi jauh lebih sederhana, untuk pengguna dengan internet kecil. Satu orang membagikan layar (host), yang lain menonton lewat link. Tanpa akun, tanpa instal.
+
+Pemakaian utama pemiliknya adalah berbagi tab vidio.com (video sampai 1080p) untuk nonton bareng. Sudah dicek bahwa vidio tidak tampil hitam saat dibagikan lewat Google Meet. Karena Layar memakai API capture yang sama (`getDisplayMedia`), hasilnya juga tidak hitam selama browser dan laptopnya sama.
+
+Bahasa UI dan dokumentasi adalah bahasa Indonesia yang santai dan natural. Hindari titik dua di judul dan label bullet.
+
+## Struktur
+
+```
+server.js            server HTTP + signaling WebSocket (Node, satu dependency: ws)
+public/index.html    seluruh frontend dalam satu file (HTML + CSS + JS, tanpa build step)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless
+README.md            panduan pakai, deploy, TURN, nginx
+Dockerfile
+```
+
+## Menjalankan
+
+```bash
+npm install
+npm start                       # http://localhost:8080
+npm run test:e2e                # server harus sudah jalan di BASE_URL (default http://localhost:8080)
+CHROME_PATH=/path/ke/chrome BASE_URL=http://localhost:8090 npm run test:e2e
+```
+
+Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia` di secure context.
+
+## Arsitektur
+
+- Video mengalir peer-to-peer lewat WebRTC dan **tidak lewat server**. Server hanya signaling (meneruskan offer/answer/ICE) dan menyajikan `index.html`.
+- Topologi mesh, host membuat satu `RTCPeerConnection` per penonton. Upload host = bitrate × jumlah penonton. Batas default `MAX_VIEWERS=12`.
+- Hanya host yang membuat offer. Penonton selalu menjawab, jadi tidak perlu "perfect negotiation".
+- Kompresi dan pemecahan paket tidak dikerjakan manual. Encoder WebRTC (VP9) yang mengompres, RTP yang memecah paket, dan congestion control bawaan yang menyesuaikan kualitas.
+- STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
+- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Ukurannya sekitar 7 KB lewat kabel.
+
+### Protokol signaling (JSON lewat WebSocket `/ws`)
+
+Klien ke server
+- `{t:'host', room, key}` jadi host. `key` acak, disimpan di memori tab, dipakai untuk mengambil alih ruang saat host menyambung ulang. Kalau key beda, ditolak.
+- `{t:'join', room}` jadi penonton
+- `{t:'signal', to, data}` diteruskan. Host mengisi `to` dengan id penonton, penonton mengisi `to:'host'`
+- `{t:'end'}` host berhenti dengan sengaja
+
+Server ke klien
+- `hosted {viewers:[id]}`, `joined {id, host}`, `viewer {id}`, `viewer-left {id}`, `host-here`
+- `host-left {ended}`. `ended:false` artinya host cuma putus dari signaling, dan penonton yang video P2P-nya masih jalan **tidak** diputus
+- `signal {from, data}`, `error {msg}`
+
+Isi `data` di signal
+- `{sdp, mode}` offer dari host (mode = `text` atau `motion`), atau `{sdp}` answer dari penonton
+- `{ice}` kandidat ICE, di-queue kalau remoteDescription belum ada
+- `{again:true}` penonton minta host membuat ulang koneksi (saat `failed`, atau `disconnected` lebih dari 4 detik)
+- `{pause:true|false}` penonton menyembunyikan/menampilkan tab, lalu host mematikan encoding untuk penonton itu (`encodings[0].active`)
+- `{mode}` host mengganti jenis isi di tengah jalan
+
+Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Server punya heartbeat ping setiap 25 detik dan `maxPayload` 64 KB.
+
+## Preset kualitas
+
+Dua mode isi, masing-masing tiga preset (lihat `PRESETS` di `index.html`).
+
+| Mode | Preset | Tinggi maks | fps | Bitrate video |
+|---|---|---|---|---|
+| Dokumen/slide (`text`) | hemat / normal / jernih | 720 / 1080 / 1080 | 5 / 10 / 15 | 150k / 400k / 1M |
+| Video/gerak (`motion`) | hemat / normal / jernih | 480 / 720 / 1080 | 24 / 30 / 30 | 500k / 1,2M / 2,5M |
+
+Audio Opus dibatasi 32 kbps di mode text dan 64 kbps di mode motion.
+
+Cara preset diterapkan
+- `sendEncodings` saat `addTransceiver`, lalu `setParameters` (maxBitrate, maxFramerate, scaleResolutionDownBy = tinggi capture / tinggi maks)
+- `track.applyConstraints({frameRate})` supaya capture juga ikut turun dan CPU lebih ringan
+- `contentHint` `text` atau `motion` pada track video, `speech` atau `music` pada track audio
+- `degradationPreference` `maintain-resolution` (text) atau `maintain-framerate` (motion). Kalau browser menolak, `setParameters` diulang tanpa properti itu
+- Prioritas codec lewat `setCodecPreferences` dengan urutan VP9, AV1, VP8, H264
+- Capture diminta `frameRate max 30, height max 1080`. Di mode motion ditambah `displaySurface:'browser'` supaya pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge), dan checkbox audio otomatis tercentang
+- Di sisi penonton mode motion, `receiver.jitterBufferTarget = 600` ms supaya lebih mulus di sinyal naik-turun. Di mode text dikembalikan ke `null`
+
+## Hasil tes yang sudah lolos (Chrome headless, sumber canvas)
+
+Mode dokumen, sumber 1920×1080 penuh teks
+- Hemat 1280×720, 5 fps, VP9, sekitar 120–135 kbps per penonton, teks tetap tajam
+- Normal 1920×1080, 10 fps, sekitar 383 kbps. Jernih sekitar 905 kbps
+- Jeda otomatis saat tab penonton tersembunyi bekerja (host berhenti kirim ke penonton itu)
+- WebSocket host diputus paksa, video P2P tetap jalan, dan host tersambung lagi dengan 2 penonton utuh
+- Penonton keluar, host berhenti, host mulai lagi, dan join lewat kode semuanya jalan
+
+Mode video, sumber 1080p30 yang banyak gerak + audio
+- Hemat 853×480, 23 fps, sekitar 550 kbps
+- Normal 1280×720, 30 fps, sekitar 1.270 kbps
+- Jernih 1920×1080, 29 fps, sekitar 2.594 kbps
+- jitterBufferTarget 600 di mode motion, kembali null setelah pindah ke text
+
+Catatan tes. Di headless, tab di belakang dianggap `document.hidden`, jadi fitur jeda ikut aktif. Itulah sebabnya tiap peserta dijalankan di instance browser terpisah. `getDisplayMedia` di-stub dengan `canvas.captureStream()`.
+
+## Keputusan yang sengaja diambil
+
+- **Tanpa WebGL/WASM untuk encoding.** Encoder bawaan browser memakai akselerasi hardware dan punya kontrol bandwidth otomatis, jadi lebih hemat daripada encoder WASM. WebGL/WASM baru relevan untuk fitur seperti crop area, blur bagian sensitif, atau upscaling di sisi penonton.
+- **Tanpa chunking/HLS manual.** Model WebRTC cocok untuk nonton bareng beberapa orang dengan delay di bawah 1 detik. HLS/DASH baru relevan untuk ribuan penonton (delay 5–30 detik, butuh server lebih berat).
+- **Frontend satu file tanpa framework** supaya halaman kecil dan cepat dibuka di sinyal jelek.
+
+## Ide lanjutan yang sudah dibahas
+
+- Pindah dari mesh ke SFU (LiveKit atau mediasoup) kalau penonton lebih dari sekitar 10, sekaligus pakai simulcast/SVC supaya penonton bersinyal jelek dapat lapisan lebih rendah
+- Kualitas per penonton (di mesh sebenarnya bisa, karena tiap penonton punya koneksi sendiri)
+- Port server signaling ke Go (satu binary), Bun/Deno (kode hampir sama), Rails Action Cable, atau Cloudflare Workers + Durable Objects. Frontend tidak perlu diubah
+- Pasang coturn untuk produksi, karena sekitar 10–20% pengguna (symmetric NAT, CGNAT operator seluler, jaringan kampus/kantor) tidak bisa hole punching lewat STUN saja
+- Berbagi layar dari HP belum didukung kebanyakan browser mobile. Menonton dari HP sudah bisa

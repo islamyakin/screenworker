@@ -1,0 +1,23 @@
+{
+  "name": "layar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Berbagi layar ringan untuk internet lambat (WebRTC P2P)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test:e2e": "node tests/e2e-document.js && node tests/e2e-video.js",
+    "cf:dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0",
+    "wrangler": "^4.176.2"
+  }
+}

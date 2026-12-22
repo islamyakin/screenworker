@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Layar — berbagi layar ringan</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0f1012;--card:#18191c;--line:#2a2c31;--fg:#ececec;--mut:#8b8d93;--acc:#3ddc84;--warn:#f5a524;--bad:#f26d6d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.6em 1em;cursor:pointer}
+button:hover{border-color:#44474d}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--acc);color:#06210f;border-color:transparent;font-weight:600}
+button.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
+button.small{padding:.35em .75em;font-size:13px}
+select,input:not([type=checkbox]){background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.55em .8em;min-width:0}
+input[type=checkbox]{accent-color:var(--acc)}
+.wrap{max-width:440px;margin:0 auto;padding:12vh 20px 40px}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}
+.mut{color:var(--mut)}
+.small{font-size:13px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>input:not([type=checkbox]),.row>select{flex:1}
+.between{justify-content:space-between}
+.sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin:22px 0 12px}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut);display:inline-block;flex:none}
+.dot.on{background:var(--acc)}.dot.wait{background:var(--warn)}
+#host .wrap{padding-top:6vh}
+#preview{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid var(--line);display:block;object-fit:contain}
+#view{position:fixed;inset:0;background:#000}
+#remote{width:100%;height:100%;object-fit:contain;display:block}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.8));transition:opacity .3s}
+#bar.fade{opacity:0}
+#bar button{background:rgba(24,25,28,.85)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:24px;pointer-events:none}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <div class="wrap stack">
+    <div>
+      <h1>Layar</h1>
+      <div class="mut">Berbagi layar yang ringan dan hemat kuota. Tanpa akun, tanpa instal.</div>
+    </div>
+    <div class="stack" style="margin-top:18px">
+      <div class="row">
+        <select id="q0" aria-label="Kualitas"></select>
+        <select id="c0" aria-label="Jenis isi">
+          <option value="text">Dokumen / slide</option>
+          <option value="motion">Video / gerak</option>
+        </select>
+      </div>
+      <label class="row small mut"><input type="checkbox" id="aud"> Sertakan suara (pilih Tab, lalu centang "Bagikan audio tab")</label>
+      <button class="primary" id="startBtn">Bagikan layar</button>
+      <div id="noShare" class="small mut" hidden>Perangkat ini belum bisa berbagi layar (biasanya HP). Kamu tetap bisa menonton.</div>
+    </div>
+    <div class="sep">atau tonton</div>
+    <form class="row" id="joinForm">
+      <input id="code" placeholder="Kode atau link" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button>Gabung</button>
+    </form>
+    <div id="homeErr" class="small" style="color:var(--bad)" hidden></div>
+  </div>
+</section>
+
+<section id="host" hidden>
+  <div class="wrap stack">
+    <div class="row between">
+      <div class="row"><span class="dot on" id="hdot"></span><b id="hstate">Sedang berbagi</b></div>
+      <span id="count" class="mut small">0 penonton</span>
+    </div>
+    <video id="preview" muted playsinline autoplay></video>
+    <div class="row between small mut">
+      <span id="up">Unggah —</span>
+      <button id="togglePrev" class="small">Sembunyikan pratinjau</button>
+    </div>
+    <div class="row"><input id="link" readonly aria-label="Link"><button id="copy">Salin</button></div>
+    <div class="row">
+      <select id="q1" aria-label="Kualitas"></select>
+      <select id="c1" aria-label="Jenis isi">
+        <option value="text">Dokumen / slide</option>
+        <option value="motion">Video / gerak</option>
+      </select>
+    </div>
+    <button class="danger" id="stopBtn">Berhenti berbagi</button>
+    <div class="small mut" id="note"></div>
+    <div class="small mut" id="tip" hidden>Tips: buat videonya layar penuh di tab itu, supaya yang terkirim cuma videonya, bukan menu situs.</div>
+  </div>
+</section>
+
+<section id="view" hidden>
+  <video id="remote" playsinline autoplay muted></video>
+  <div id="msg">Menyambung…</div>
+  <div id="bar">
+    <span class="dot wait" id="vdot"></span>
+    <span id="stat" class="small mut" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</span>
+    <button id="unmute" class="small" hidden>Nyalakan suara</button>
+    <button id="fs" class="small">Layar penuh</button>
+    <button id="leave" class="small">Keluar</button>
+  </div>
+</section>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// ---------- Preset bandwidth ----------
+// Dokumen/slide: fps rendah, resolusi dijaga. Video: fps dijaga, resolusi yang dikorbankan.
+const PRESETS = {
+  text: {
+    hemat:  { label: 'Hemat · ~150 kbps', bitrate: 150e3, fps: 5,  maxH: 720 },
+    normal: { label: 'Normal · ~400 kbps', bitrate: 400e3, fps: 10, maxH: 1080 },
+    jernih: { label: 'Jernih · ~1 Mbps',  bitrate: 1e6,   fps: 15, maxH: 1080 },
+  },
+  motion: {
+    hemat:  { label: 'Hemat · 480p · ~500 kbps',  bitrate: 500e3, fps: 24, maxH: 480 },
+    normal: { label: 'Normal · 720p · ~1,2 Mbps', bitrate: 1.2e6, fps: 30, maxH: 720 },
+    jernih: { label: 'Jernih · 1080p · ~2,5 Mbps', bitrate: 2.5e6, fps: 30, maxH: 1080 },
+  },
+};
+const AUDIO_BPS = { text: 32000, motion: 64000 };
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+let quality = PRESETS.text[store.get('q')] ? store.get('q') : 'hemat';
+let content = store.get('c') === 'motion' ? 'motion' : 'text';
+const preset = () => PRESETS[content][quality];
+
+function fillQuality() {
+  for (const sel of [$('q0'), $('q1')]) {
+    sel.length = 0;
+    for (const [k, p] of Object.entries(PRESETS[content])) sel.add(new Option(p.label, k));
+    sel.value = quality;
+  }
+  $('aud').checked = content === 'motion';
+  $('tip').hidden = content !== 'motion';
+  updateNote();
+}
+function updateNote() {
+  const per = (preset().bitrate + (atrack || content === 'motion' ? AUDIO_BPS[content] : 0)) / 1e6;
+  const n = content === 'motion' ? 3 : 10;
+  $('note').textContent = `Tiap penonton memakai unggahanmu sendiri. Setelan ini dengan ${n} penonton ≈ ${(per * n).toFixed(1).replace('.', ',')} Mbps upload.`;
+}
+for (const sel of [$('q0'), $('q1')]) sel.onchange = () => setQuality(sel.value);
+for (const sel of [$('c0'), $('c1')]) {
+  sel.value = content;
+  sel.onchange = () => setContent(sel.value);
+}
+
+let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+const cfgReady = fetch('/config').then((r) => r.json()).then((c) => { iceServers = c.iceServers; }).catch(() => {});
+
+function show(id) { for (const s of ['home', 'host', 'view']) $(s).hidden = s !== id; }
+const ROOM_RE = /^[a-z0-9-]{4,40}$/;
+function rand(n, abc = 'abcdefghjkmnpqrstuvwxyz23456789') {
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return [...b].map((x) => abc[x % abc.length]).join('');
+}
+const newRoomId = () => rand(3) + '-' + rand(4);
+
+// ---------- WebSocket dengan sambung ulang otomatis ----------
+let ws = null, wsRetry = 0, active = false, role = null;
+function connect(onOpen) {
+  const sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws = sock;
+  sock.onopen = () => { wsRetry = 0; onOpen(); };
+  sock.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } (role === 'host' ? onHostMsg : onViewMsg)(m); };
+  sock.onclose = () => {
+    if (!active || ws !== sock) return;
+    if (role === 'view' && !(vpc && vpc.connectionState === 'connected')) setMsg('Koneksi ke server putus, menyambung ulang…');
+    if (role === 'host') setHostState('Menyambung ulang…', 'wait');
+    setTimeout(() => { if (active && ws === sock) connect(onOpen); }, Math.min(8000, 500 * 2 ** wsRetry++));
+  };
+}
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function closeWs() { if (ws) { const s = ws; ws = null; s.onclose = null; try { s.close(); } catch {} } }
+
+// =====================================================================
+// HOST (yang berbagi layar)
+// =====================================================================
+let stream = null, vtrack = null, atrack = null, room = null, hostKey = null;
+const peers = new Map(); // viewerId -> { pc, pending: [], paused, lastBytes }
+
+if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+  $('startBtn').disabled = true;
+  $('noShare').hidden = false;
+}
+
+function scaleFor(p) {
+  const h = (vtrack && vtrack.getSettings().height) || 1080;
+  return Math.max(1, h / p.maxH);
+}
+
+function preferCodecs(tr) {
+  // VP9 punya mode screen-content yang efisien untuk teks; fallback ke yang lain.
+  try {
+    if (!tr.setCodecPreferences || !RTCRtpReceiver.getCapabilities) return;
+    const caps = RTCRtpReceiver.getCapabilities('video');
+    const order = ['video/VP9', 'video/AV1', 'video/VP8', 'video/H264'];
+    const rank = (c) => { const i = order.indexOf(c.mimeType); return i < 0 ? 99 : i; };
+    tr.setCodecPreferences([...caps.codecs].sort((a, b) => rank(a) - rank(b)));
+  } catch (e) { console.warn('codec pref', e); }
+}
+
+async function applyParams(p) {
+  const pr = preset();
+  for (const s of p.pc.getSenders()) {
+    if (!s.track) continue;
+    const prm = s.getParameters();
+    if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+    const e = prm.encodings[0];
+    e.active = !p.paused; // penonton yang tab-nya tersembunyi tidak dikirimi video
+    if (s.track.kind === 'video') {
+      e.maxBitrate = pr.bitrate;
+      e.maxFramerate = pr.fps;
+      e.scaleResolutionDownBy = scaleFor(pr);
+      // Teks: jaga resolusi (fps yang turun). Video: jaga fps (resolusi yang turun).
+      prm.degradationPreference = content === 'text' ? 'maintain-resolution' : 'maintain-framerate';
+    } else {
+      e.maxBitrate = AUDIO_BPS[content];
+    }
+    try { await s.setParameters(prm); }
+    catch {
+      // Beberapa browser menolak degradationPreference: coba lagi tanpa itu
+      try { const p2 = s.getParameters(); p2.encodings = prm.encodings; delete p2.degradationPreference; await s.setParameters(p2); }
+      catch (err) { console.warn('setParameters', err); }
+    }
+  }
+}
+
+async function createPeer(id) {
+  closePeer(id);
+  const pc = new RTCPeerConnection({ iceServers });
+  const p = { pc, pending: [], paused: false, lastBytes: 0 };
+  peers.set(id, p);
+  const pr = preset();
+  const vt = pc.addTransceiver(vtrack, {
+    direction: 'sendonly', streams: [stream],
+    sendEncodings: [{ maxBitrate: pr.bitrate, maxFramerate: pr.fps, scaleResolutionDownBy: scaleFor(pr) }],
+  });
+  preferCodecs(vt);
+  if (atrack) pc.addTransceiver(atrack, { direction: 'sendonly', streams: [stream], sendEncodings: [{ maxBitrate: AUDIO_BPS[content] }] });
+  pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'signal', to: id, data: { ice: e.candidate } }); };
+  pc.onconnectionstatechange = updateCount;
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    send({ t: 'signal', to: id, data: { sdp: pc.localDescription, mode: content } });
+    await applyParams(p);
+  } catch (e) { console.warn('offer', e); }
+  updateCount();
+}
+
+function closePeer(id) {
+  const p = peers.get(id);
+  if (p) { try { p.pc.close(); } catch {} peers.delete(id); }
+  updateCount();
+}
+
+async function onHostMsg(m) {
+  if (m.t === 'hosted') {
+    setHostState('Sedang berbagi', 'on');
+    const ids = new Set(m.viewers);
+    for (const id of [...peers.keys()]) if (!ids.has(id)) closePeer(id);
+    for (const id of ids) {
+      const p = peers.get(id);
+      if (!p || p.pc.connectionState !== 'connected') createPeer(id);
+    }
+  } else if (m.t === 'viewer') {
+    createPeer(m.id);
+  } else if (m.t === 'viewer-left') {
+    closePeer(m.id);
+  } else if (m.t === 'signal') {
+    const d = m.data || {};
+    if (d.again) return createPeer(m.from);
+    const p = peers.get(m.from);
+    if (!p) return;
+    if (typeof d.pause === 'boolean') { p.paused = d.pause; return applyParams(p); }
+    if (d.sdp && d.sdp.type === 'answer') {
+      try {
+        await p.pc.setRemoteDescription(d.sdp);
+        for (const c of p.pending) p.pc.addIceCandidate(c).catch(() => {});
+        p.pending = [];
+      } catch (e) { console.warn('answer', e); }
+    } else if (d.ice) {
+      if (p.pc.remoteDescription) p.pc.addIceCandidate(d.ice).catch(() => {});
+      else p.pending.push(d.ice);
+    }
+  } else if (m.t === 'error') {
+    alert(m.msg);
+    stopShare();
+  }
+}
+
+function updateCount() {
+  let ok = 0, wait = 0;
+  for (const p of peers.values()) {
+    if (p.pc.connectionState === 'connected') ok++;
+    else if (!['failed', 'closed'].includes(p.pc.connectionState)) wait++;
+  }
+  $('count').textContent = `${ok} penonton` + (wait ? ` (+${wait} menyambung)` : '');
+}
+function setHostState(text, cls) { $('hstate').textContent = text; $('hdot').className = 'dot ' + cls; }
+
+function setQuality(q) {
+  quality = q; store.set('q', q);
+  $('q0').value = $('q1').value = q;
+  if (vtrack) vtrack.applyConstraints({ frameRate: { max: preset().fps } }).catch(() => {});
+  for (const p of peers.values()) applyParams(p);
+  updateNote();
+}
+function setContent(c) {
+  const changed = content !== c;
+  content = c; store.set('c', c);
+  $('c0').value = $('c1').value = c;
+  if (changed || !vtrack) fillQuality();
+  if (vtrack) {
+    if ('contentHint' in vtrack) vtrack.contentHint = c === 'text' ? 'text' : 'motion';
+    vtrack.applyConstraints({ frameRate: { max: preset().fps } }).catch(() => {});
+  }
+  if (atrack && 'contentHint' in atrack) atrack.contentHint = c === 'motion' ? 'music' : 'speech';
+  for (const [id, p] of peers) {
+    applyParams(p);
+    if (changed) send({ t: 'signal', to: id, data: { mode: c } });
+  }
+}
+
+async function startShare() {
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      // displaySurface 'browser' = pemilih Tab muncul duluan (audio tab paling andal di Chrome/Edge)
+      video: { frameRate: { max: 30 }, height: { max: 1080 }, ...(content === 'motion' ? { displaySurface: 'browser' } : {}) },
+      audio: $('aud').checked,
+      selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include',
+    });
+  } catch { return; } // dibatalkan
+  vtrack = stream.getVideoTracks()[0];
+  atrack = stream.getAudioTracks()[0] || null;
+  vtrack.addEventListener('ended', stopShare); // tombol "Stop sharing" bawaan browser
+  setContent(content);
+
+  role = 'host';
+  room = room || newRoomId();
+  hostKey = hostKey || rand(20);
+  $('link').value = location.origin + location.pathname + '?r=' + room;
+  $('preview').hidden = false;
+  $('preview').srcObject = stream;
+  $('togglePrev').textContent = 'Sembunyikan pratinjau';
+  show('host');
+  setHostState('Menyambung…', 'wait');
+  await cfgReady;
+  active = true;
+  connect(() => send({ t: 'host', room, key: hostKey }));
+}
+
+function stopShare() {
+  if (role !== 'host') return;
+  send({ t: 'end' });
+  active = false; role = null;
+  closeWs();
+  for (const id of [...peers.keys()]) closePeer(id);
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = vtrack = atrack = null;
+  room = hostKey = null;
+  $('preview').srcObject = null;
+  show('home');
+}
+
+$('startBtn').onclick = startShare;
+$('stopBtn').onclick = stopShare;
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('link').value); }
+  catch { $('link').select(); document.execCommand('copy'); }
+  $('copy').textContent = 'Tersalin';
+  setTimeout(() => { $('copy').textContent = 'Salin'; }, 1500);
+};
+$('togglePrev').onclick = () => {
+  const v = $('preview');
+  v.hidden = !v.hidden;
+  v.srcObject = v.hidden ? null : stream; // pratinjau mati = CPU lebih ringan
+  $('togglePrev').textContent = v.hidden ? 'Tampilkan pratinjau' : 'Sembunyikan pratinjau';
+};
+
+// =====================================================================
+// PENONTON
+// =====================================================================
+let vpc = null, vpending = [], lastAgain = 0, lastStat = null, vmode = 'text';
+
+// Mode video: buffer lebih besar (≈0,6 dtk) supaya tidak patah-patah di sinyal naik-turun.
+function applyMode(m) {
+  vmode = m === 'motion' ? 'motion' : 'text';
+  if (!vpc) return;
+  for (const r of vpc.getReceivers()) {
+    try { if ('jitterBufferTarget' in r) r.jitterBufferTarget = vmode === 'motion' ? 600 : null; } catch {}
+  }
+}
+
+function setMsg(t) { $('msg').textContent = t; $('msg').hidden = !t; if (t) showBar(); }
+function setVDot(cls) { $('vdot').className = 'dot ' + cls; }
+
+function closeV() {
+  if (vpc) { try { vpc.close(); } catch {} vpc = null; }
+  $('remote').srcObject = null;
+  $('unmute').hidden = true;
+  setVDot('wait');
+}
+
+function askAgain() {
+  if (Date.now() - lastAgain < 5000) return;
+  lastAgain = Date.now();
+  send({ t: 'signal', to: 'host', data: { again: true } });
+}
+
+async function onViewMsg(m) {
+  if (m.t === 'joined') {
+    setMsg(m.host ? 'Menyambung ke pembagi layar…' : 'Menunggu pembagi layar mulai…');
+  } else if (m.t === 'host-here') {
+    if (!vpc || vpc.connectionState !== 'connected') setMsg('Menyambung ke pembagi layar…');
+  } else if (m.t === 'host-left') {
+    if (m.ended || !vpc || vpc.connectionState !== 'connected') {
+      closeV();
+      setMsg(m.ended ? 'Pembagi layar sudah berhenti. Halaman ini akan tampil lagi otomatis kalau dia mulai lagi.' : 'Pembagi layar terputus, menunggu…');
+    }
+  } else if (m.t === 'signal') {
+    const d = m.data || {};
+    if (d.sdp && d.sdp.type === 'offer') {
+      closeV();
+      const pc = vpc = new RTCPeerConnection({ iceServers });
+      vpending = [];
+      pc.ontrack = (e) => {
+        const v = $('remote');
+        const s = e.streams[0] || (v.srcObject instanceof MediaStream ? v.srcObject : new MediaStream());
+        if (!e.streams[0]) s.addTrack(e.track);
+        if (v.srcObject !== s) v.srcObject = s;
+        if (e.track.kind === 'audio') $('unmute').hidden = false;
+        v.play().catch(() => {});
+      };
+      pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'signal', to: 'host', data: { ice: e.candidate } }); };
+      pc.onconnectionstatechange = () => {
+        if (pc !== vpc) return;
+        const s = pc.connectionState;
+        if (s === 'connected') { setVDot('on'); setMsg(''); }
+        else if (s === 'failed' || s === 'disconnected') {
+          setVDot('wait');
+          setTimeout(() => {
+            if (pc === vpc && ['failed', 'disconnected'].includes(pc.connectionState)) {
+              setMsg('Koneksi tersendat, mencoba lagi…');
+              askAgain();
+            }
+          }, s === 'failed' ? 0 : 4000);
+        }
+      };
+      try {
+        await pc.setRemoteDescription(d.sdp);
+        applyMode(d.mode || vmode);
+        await pc.setLocalDescription(await pc.createAnswer());
+        send({ t: 'signal', to: 'host', data: { sdp: pc.localDescription } });
+        for (const c of vpending) pc.addIceCandidate(c).catch(() => {});
+        vpending = [];
+        if (document.hidden && !document.pictureInPictureElement) send({ t: 'signal', to: 'host', data: { pause: true } });
+      } catch (e) { console.warn('offer', e); askAgain(); }
+    } else if (d.mode) {
+      applyMode(d.mode);
+    } else if (d.ice) {
+      if (vpc && vpc.remoteDescription) vpc.addIceCandidate(d.ice).catch(() => {});
+      else vpending.push(d.ice);
+    }
+  } else if (m.t === 'error') {
+    setMsg(m.msg);
+    active = false; closeWs();
+  }
+}
+
+function startView(code) {
+  role = 'view'; room = code; active = true;
+  history.replaceState(null, '', '?r=' + code);
+  show('view');
+  setMsg('Menyambung…');
+  cfgReady.then(() => connect(() => send({ t: 'join', room: code })));
+}
+
+function leaveView() {
+  active = false; role = null;
+  closeWs(); closeV();
+  history.replaceState(null, '', location.pathname);
+  show('home');
+}
+
+// Tab disembunyikan -> minta host berhenti kirim video ke kita (hemat kuota dua pihak)
+document.addEventListener('visibilitychange', () => {
+  if (role === 'view' && vpc) {
+    const pause = document.hidden && !document.pictureInPictureElement;
+    send({ t: 'signal', to: 'host', data: { pause } });
+  }
+});
+
+// Statistik penonton
+setInterval(async () => {
+  if (role === 'view' && vpc && vpc.connectionState === 'connected') {
+    const st = await vpc.getStats();
+    let bytes = 0, w = 0, h = 0, fps = 0, codec = '';
+    const codecs = {};
+    st.forEach((r) => { if (r.type === 'codec') codecs[r.id] = r.mimeType; });
+    st.forEach((r) => {
+      if (r.type === 'inbound-rtp') {
+        bytes += r.bytesReceived || 0;
+        if (r.kind === 'video') { w = r.frameWidth || 0; h = r.frameHeight || 0; fps = r.framesPerSecond || 0; codec = (codecs[r.codecId] || '').replace('video/', ''); }
+      }
+    });
+    const now = performance.now();
+    let kbps = 0;
+    if (lastStat && lastStat.pc === vpc) kbps = Math.max(0, (bytes - lastStat.b) * 8 / (now - lastStat.t));
+    lastStat = { pc: vpc, b: bytes, t: now };
+    $('stat').textContent = `${Math.round(kbps)} kbps · ${w}×${h} · ${Math.round(fps)} fps${codec ? ' · ' + codec : ''}`;
+  }
+  if (role === 'host' && peers.size) {
+    let total = 0;
+    const now = performance.now();
+    for (const p of peers.values()) {
+      if (p.pc.connectionState !== 'connected') continue;
+      const st = await p.pc.getStats();
+      let b = 0;
+      st.forEach((r) => { if (r.type === 'outbound-rtp') b += r.bytesSent || 0; });
+      if (p.lastT) total += Math.max(0, (b - p.lastBytes) * 8 / (now - p.lastT));
+      p.lastBytes = b; p.lastT = now;
+    }
+    $('up').textContent = `Unggah ${Math.round(total)} kbps`;
+  } else if (role === 'host') {
+    $('up').textContent = 'Unggah 0 kbps';
+  }
+}, 2000);
+
+// Bar bawah memudar saat tidak disentuh
+let barTimer = 0;
+function showBar() {
+  $('bar').classList.remove('fade');
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => { if ($('msg').hidden) $('bar').classList.add('fade'); }, 3000);
+}
+for (const ev of ['mousemove', 'touchstart', 'keydown']) $('view').addEventListener(ev, showBar, { passive: true });
+
+$('fs').onclick = () => {
+  const el = $('view'), v = $('remote');
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone
+};
+$('unmute').onclick = () => { $('remote').muted = false; $('remote').play().catch(() => {}); $('unmute').hidden = true; };
+$('leave').onclick = leaveView;
+
+$('joinForm').onsubmit = (e) => {
+  e.preventDefault();
+  let v = $('code').value.trim();
+  try { v = new URL(v).searchParams.get('r') || v; } catch {}
+  v = v.toLowerCase();
+  if (!ROOM_RE.test(v)) { $('homeErr').textContent = 'Kode tidak valid.'; $('homeErr').hidden = false; return; }
+  $('homeErr').hidden = true;
+  startView(v);
+};
+
+fillQuality();
+
+// Buka link ?r=kode langsung jadi penonton
+const initial = new URLSearchParams(location.search).get('r');
+if (initial && ROOM_RE.test(initial)) startView(initial);
+</script>
+</body>
+</html>
