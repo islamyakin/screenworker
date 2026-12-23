@@ -7,7 +7,7 @@ const PRESETS = {
 };
 const TIERS = Object.keys(PRESETS);
 const TIER_LABEL = { hemat: 'Saver', normal: 'Normal', jernih: 'Sharp', mulus: 'Smooth' };
-const MIC_BPS = 48000, CAM_BPS = 600e3, SCREEN_AUDIO_BPS = 64000, START_KBPS_MAX = 1500;
+const MIC_BPS = 48000, CAM_BPS = 600e3, CAM_SHARE_BPS = 150e3, SCREEN_AUDIO_BPS = 64000, START_KBPS_MAX = 1500;
 const T_MIC = 0, T_CAM = 1, T_SCR = 2, T_SCA = 3;
 const STAT_MS = 2000, HIST_N = 60, TILE_M = 10;
 const LAG = {
@@ -219,17 +219,20 @@ async function attach(p) {
 }
 async function applyParams(p = pc) {
   if (!p) return;
-  const pr = PRESETS[sendTier()], v = screen && screen.getVideoTracks()[0];
+  const pr = PRESETS[sendTier()], v = screen && screen.getVideoTracks()[0], sharing = !!screen || partner.share;
   if (v) v.applyConstraints({ frameRate: { max: pr.fps } }).catch(() => {});
   for (const [i, t] of p.getTransceivers().entries()) {
     const s = t.sender;
     if (!s.track) continue;
     const prm = s.getParameters();
     if (!prm.encodings || !prm.encodings.length) continue;
+    const e = prm.encodings[0];
+    e.priority = e.networkPriority = i === T_CAM && sharing ? 'very-low' : 'high';
     if (i === T_SCR) {
-      Object.assign(prm.encodings[0], { maxBitrate: pr.bitrate, maxFramerate: pr.fps, scaleResolutionDownBy: Math.max(1, (s.track.getSettings().height || (fileShare && $('filev').videoHeight) || 1080) / pr.maxH) });
+      Object.assign(e, { maxBitrate: pr.bitrate, maxFramerate: pr.fps, scaleResolutionDownBy: Math.max(1, (s.track.getSettings().height || (fileShare && $('filev').videoHeight) || 1080) / pr.maxH) });
       prm.degradationPreference = 'maintain-framerate';
-    } else prm.encodings[0].maxBitrate = [MIC_BPS, CAM_BPS, 0, SCREEN_AUDIO_BPS][i];
+    } else if (i === T_CAM) Object.assign(e, sharing ? { maxBitrate: CAM_SHARE_BPS, maxFramerate: 15, scaleResolutionDownBy: 2 } : { maxBitrate: CAM_BPS, maxFramerate: 24, scaleResolutionDownBy: 1 });
+    else e.maxBitrate = i === T_MIC ? MIC_BPS : SCREEN_AUDIO_BPS;
     try { await s.setParameters(prm); }
     catch {
       try { const p2 = s.getParameters(); p2.encodings = prm.encodings; await s.setParameters(p2); }

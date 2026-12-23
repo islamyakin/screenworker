@@ -36,6 +36,8 @@ const mkVideo = async () => {
 };
 const sendBps = (pg) => pg.evaluate(() => tr(T_SCR).sender.getParameters().encodings[0].maxBitrate);
 const inHeight = (pg) => pg.$eval('#screenv', (v) => v.videoHeight);
+const camSend = (pg) => pg.evaluate(() => { const e = tr(T_CAM).sender.getParameters().encodings[0]; return [e.maxBitrate, e.maxFramerate, e.scaleResolutionDownBy, e.priority]; });
+const camOutHeight = (pg) => pg.evaluate(async () => { let h = 0; (await tr(T_CAM).sender.getStats()).forEach((r) => { if (r.type === 'outbound-rtp' && r.frameHeight) h = r.frameHeight; }); return h; });
 const screenAudioBytes = (pg) => pg.evaluate(async () => {
   let n = 0;
   (await pc.getStats()).forEach((r) => { if (r.type === 'inbound-rtp' && r.mid === tr(T_SCA).mid) n = r.bytesReceived; });
@@ -87,6 +89,7 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   ok(await waitFor(() => b.$eval('#screenv', (v) => v.videoWidth > 0), 15000) >= 0, 'layar A tampil di B');
   ok((await text(b, '#sstate')) === 'Raka is sharing' && (await text(a, '#sstate')) === "You're sharing", 'status siapa yang berbagi benar');
   ok(await waitFor(async () => (await screenAudioBytes(b)) > 2000, 8000) >= 0, 'suara tab A sampai ke B');
+  ok(await waitFor(async () => JSON.stringify(await camSend(b)) === '[150000,15,2,"very-low"]' && (await camOutHeight(b)) <= 240, 10000) >= 0, `A berbagi, kamera B turun ke ${await camOutHeight(b)}p supaya layar diutamakan: ${JSON.stringify(await camSend(b))}`);
   ok(await waitFor(async () => / · \d+p · \d+ fps/.test(await text(b, '#stat')), 10000) >= 0, 'B melihat kualitas: ' + await text(b, '#stat'));
   ok(await waitFor(async () => (await text(a, '#stat')).includes('partner gets'), 10000) >= 0, 'A melihat yang diterima B: ' + await text(a, '#stat'));
   ok(await waitFor(async () => (await a.evaluate(() => hist.length)) >= 2 && (await b.evaluate(() => hist.length)) >= 2, 8000) >= 0, 'histogram lag terisi di kedua sisi');
@@ -111,6 +114,7 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   ok(await waitFor(async () => (await a.evaluate(() => !screen)) && await a.$eval('#screenv', (v) => v.videoWidth > 0) && (await text(a, '#sstate')) === 'Nadia is sharing', 15000) >= 0, 'B berbagi, berbagi A berhenti otomatis dan A melihat layar B');
   await b.click('#shareBtn');
   ok(await waitFor(async () => (await text(a, '#sstate')) === 'Pixel Cinema' && await a.$eval('#cinema', (e) => !e.hidden) && await drawn(a, '#cinema'), 8000) >= 0, 'B berhenti, layar kembali ke Pixel Cinema');
+  ok(await waitFor(async () => JSON.stringify(await camSend(b)) === '[600000,24,1,"high"]', 8000) >= 0, 'tidak ada yang berbagi, kamera B kembali ke kualitas penuh: ' + JSON.stringify(await camSend(b)));
   ok(await waitFor(() => drawn(a, '#nMe .ava').then(async (x) => x && await drawn(b, '#nYou .ava')), 5000) >= 0, 'kamera A mati, kotaknya menampilkan avatar pixel di kedua sisi');
 
   await a.$eval('#nbar .media[data-k=audio]', (e) => e.click());
