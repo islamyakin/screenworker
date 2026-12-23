@@ -20,18 +20,21 @@ const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainC
 const CAM = { video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { max: 24 }, facingMode: 'user' } };
 const DEC_ORDER = ['video/AV1', 'video/VP9', 'video/H264', 'video/VP8'];
 const BGS = {
-  night: 'radial-gradient(circle at 30% 20%,#3a3d7a,#0b0b1e 70%)',
-  dusk: 'linear-gradient(135deg,#ff9a8b,#ff6a88 55%,#ff99ac)',
-  blush: 'linear-gradient(135deg,#fbc2eb,#a6c1ee)',
-  gold: 'linear-gradient(135deg,#f6d365,#fda085)',
-  ocean: 'linear-gradient(135deg,#2e3192,#1bffff)',
-  forest: 'linear-gradient(160deg,#134e5e,#71b280)',
-  paper: '#f7f3f2',
-  ink: '#0e0e0e',
+  night: { r: 1, s: [['#3a3d7a', 0], ['#0b0b1e', 0.7]] },
+  dusk: { a: 135, s: [['#ff9a8b', 0], ['#ff6a88', 0.55], ['#ff99ac', 1]] },
+  blush: { a: 135, s: [['#fbc2eb', 0], ['#a6c1ee', 1]] },
+  gold: { a: 135, s: [['#f6d365', 0], ['#fda085', 1]] },
+  ocean: { a: 135, s: [['#2e3192', 0], ['#1bffff', 1]] },
+  forest: { a: 160, s: [['#134e5e', 0], ['#71b280', 1]] },
+  paper: { s: [['#f7f3f2', 0]] },
+  ink: { s: [['#0e0e0e', 0]] },
 };
+const bgCss = (b) => (b.s.length === 1 ? b.s[0][0] : `${b.r ? 'radial-gradient(circle at 30% 20%' : `linear-gradient(${b.a}deg`},${b.s.map(([c, p]) => `${c} ${p * 100}%`).join(',')})`);
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
 const SEG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite';
-const SCENE_FPS = 24, SCENE_MAX_W = 960;
+const BOOTH_FPS = 20;
+const NS_CDN = 'https://cdn.jsdelivr.net/npm/@sapphi-red/web-noise-suppressor@0.4.2/dist';
+const NS_SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const validBg = (v) => typeof v === 'string' && (v in BGS || (v.length < 250e3 && IMG_RE.test(v)));
 
@@ -48,12 +51,15 @@ let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 const cfgReady = fetch('/config').then((r) => r.json()).then((c) => { iceServers = c.iceServers; }).catch(() => {});
 let pc = null, peerId = null, peerKey = null, iceQ = [], dc = null;
 let myMic = null, myCam = null, screen = null, touched = false, waitText = '';
+let noiseCancel = store.get('nc', '1') === '1', micOut = null, ncCtx = null, ncWasm = null, ncChain = null;
 let partner = blankPartner();
 let bg = store.get('dbg', 'night');
 if (!validBg(bg)) bg = 'night';
 let quality = TIERS.includes(store.get('q')) ? store.get('q') : 'normal';
 let vq = TIERS.includes(store.get('vq')) ? store.get('vq') : 'auto';
 let autoTier = TIERS.length - 1, bad = 0, good = 0, hist = [], prevIn = null, partnerHs = null, stallN = 0;
+let watch = { src: 'cinema', reel: 0, playing: true, yt: null }, stageMode = 'cinema', fileShare = false, fileUrl = '';
+let cineRaf = 0, cineLast = 0, reelT = 0, ytReady = false, ytQuiet = 0, ytHello = 0, ytNow = { state: -1, t: 0 }, chatN = 0;
 const badCodecs = new Set((() => { try { return JSON.parse(store.get('badc', '[]')); } catch { return []; } })());
 
 function connect(onOpen) {
@@ -149,7 +155,12 @@ function bindDc(ch) {
     if (m.hs) partnerHs = { ...m.hs, at: Date.now() };
     if (m.rx && screen) { pushHist(m.rx); showSenderStats(m.rx); }
     if (typeof m.react === 'string' && REACTS.includes(m.react)) showReact(m.react, true);
+    if (typeof m.chat === 'string' && m.chat.trim()) addChat(m.chat.trim().slice(0, 240), false);
+    if (m.watch && typeof m.watch === 'object') takeWatch(m.watch);
+    if (m.booth && typeof m.booth === 'object') takeBooth(m.booth);
+    if (m.shutter === 1 && view === 'studio') shoot(true);
   };
+  ch.onopen = () => { if (role === 'host') { dcSend({ watch: watchMsg(false) }); dcSend({ booth }); } };
 }
 const dcSend = (o) => { if (dc && dc.readyState === 'open') dc.send(JSON.stringify(o)); };
 function bindRemote(p) {
@@ -201,7 +212,7 @@ async function setRemote(p, sdp) {
 }
 
 async function attach(p) {
-  const tracks = [myMic, myCam, screen && screen.getVideoTracks()[0], screen && screen.getAudioTracks()[0]];
+  const tracks = [micOut, myCam, screen && screen.getVideoTracks()[0], screen && screen.getAudioTracks()[0]];
   await Promise.all(p.getTransceivers().map((t, i) => t.sender.replaceTrack(tracks[i] || null).catch(() => {})));
   await applyParams(p);
 }
@@ -215,7 +226,7 @@ async function applyParams(p = pc) {
     const prm = s.getParameters();
     if (!prm.encodings || !prm.encodings.length) continue;
     if (i === T_SCR) {
-      Object.assign(prm.encodings[0], { maxBitrate: pr.bitrate, maxFramerate: pr.fps, scaleResolutionDownBy: Math.max(1, (s.track.getSettings().height || 1080) / pr.maxH) });
+      Object.assign(prm.encodings[0], { maxBitrate: pr.bitrate, maxFramerate: pr.fps, scaleResolutionDownBy: Math.max(1, (s.track.getSettings().height || (fileShare && $('filev').videoHeight) || 1080) / pr.maxH) });
       prm.degradationPreference = 'maintain-framerate';
     } else prm.encodings[0].maxBitrate = [MIC_BPS, CAM_BPS, 0, SCREEN_AUDIO_BPS][i];
     try { await s.setParameters(prm); }
@@ -261,8 +272,53 @@ async function toggleMedia(kind, auto) {
     if (!roomCode) { track.stop(); return; }
     playSound();
   }
-  if (isMic) myMic = track; else myCam = track;
+  if (isMic) { myMic = track; micOut = await cleanMic(track); if (myMic !== track) return; } else myCam = track;
   mediaChanged();
+}
+function loadDenoiser() {
+  if (ncWasm) return ncWasm;
+  ncWasm = (async () => {
+    const ctx = new AudioContext({ sampleRate: 48000 });
+    const [wasm] = await Promise.all([
+      fetch(`${NS_CDN}/${WebAssembly.validate(NS_SIMD) ? 'rnnoise_simd' : 'rnnoise'}.wasm`).then((r) => { if (!r.ok) throw new Error('wasm'); return r.arrayBuffer(); }),
+      ctx.audioWorklet.addModule(`${NS_CDN}/rnnoise/workletProcessor.js`),
+    ]);
+    ncCtx = ctx;
+    return wasm;
+  })();
+  ncWasm.catch(() => { ncWasm = null; });
+  return ncWasm;
+}
+async function cleanMic(track) {
+  dropChain();
+  if (!track || !noiseCancel || !window.AudioWorkletNode) return track;
+  try {
+    const wasm = await loadDenoiser();
+    if (ncCtx.state !== 'running') await Promise.race([ncCtx.resume(), new Promise((r) => setTimeout(r, 500))]);
+    if (ncCtx.state !== 'running' || myMic !== track) return track;
+    const src = ncCtx.createMediaStreamSource(new MediaStream([track]));
+    const node = new AudioWorkletNode(ncCtx, '@sapphi-red/web-noise-suppressor/rnnoise', { processorOptions: { maxChannels: 1, wasmBinary: wasm } });
+    const dst = ncCtx.createMediaStreamDestination();
+    src.connect(node).connect(dst);
+    ncChain = { src, node, dst };
+    return dst.stream.getAudioTracks()[0];
+  } catch { return track; }
+}
+function dropChain() {
+  if (!ncChain) return;
+  const { src, node, dst } = ncChain;
+  ncChain = null;
+  src.disconnect(); node.disconnect(); node.port.postMessage('destroy');
+  dst.stream.getTracks().forEach((t) => t.stop());
+}
+async function setNoiseCancel(on) {
+  noiseCancel = on;
+  store.set('nc', on ? '1' : '0');
+  for (const b of document.querySelectorAll('.nc')) b.setAttribute('aria-pressed', on);
+  if (!myMic) return;
+  const t = myMic;
+  micOut = await cleanMic(t);
+  if (myMic === t && pc) await attach(pc);
 }
 async function mediaChanged() {
   showSelf();
@@ -271,7 +327,8 @@ async function mediaChanged() {
 }
 function stopMedia() {
   for (const t of [myMic, myCam]) if (t) t.stop();
-  myMic = myCam = null;
+  myMic = myCam = micOut = null;
+  dropChain();
   showSelf();
 }
 function showSelf() {
@@ -280,9 +337,9 @@ function showSelf() {
   $('mytile').srcObject = s;
   $('tme').srcObject = s;
   for (const el of document.querySelectorAll('.myname')) el.textContent = name || 'You';
-  $('meBox').classList.toggle('off', !myCam);
-  document.querySelector('.tile.me').classList.toggle('off', !myCam);
-  $('meBox').querySelector('span').textContent = document.querySelector('.tile.me .who').textContent = (name ? name + ' · You' : 'You') + (myMic ? '' : ' · mic off');
+  $('nMe').classList.toggle('off', !myCam);
+  kickAva();
+  document.querySelector('.tile.me .who').textContent = (name ? name + ' · You' : 'You') + (myMic ? '' : ' · mic off');
   for (const b of document.querySelectorAll('.media')) b.setAttribute('aria-pressed', !!(b.dataset.k === 'audio' ? myMic : myCam));
 }
 function partnerState(me) {
@@ -297,11 +354,7 @@ function partnerState(me) {
 function paintPartner() {
   const live = isLive(pc), name = partner.name || 'Partner';
   for (const el of document.querySelectorAll('.pname')) el.textContent = name + (live && !partner.mic ? ' · mic off' : '');
-  const tile = document.querySelector('.tile.you');
-  tile.classList.toggle('off', !(live && partner.cam));
-  tile.dataset.off = live ? 'Camera off' : 'Waiting…';
-  $('youBox').classList.toggle('off', !(live && partner.cam));
-  $('youBox').dataset.off = live ? 'Camera off' : '';
+  $('nYou').classList.toggle('off', !(live && partner.cam));
   if (live && !callStart) callStart = Date.now();
   if (!live) callStart = 0;
   paintTitle();
@@ -316,16 +369,25 @@ function paintTitle() {
 
 function renderStage() {
   const live = isLive(pc), v = $('screenv'), t = tr(T_SCR);
-  let src = null, state = 'Nothing on screen', dot = '', msg = '';
-  if (screen) { src = screen; state = "You're sharing"; dot = 'live'; }
+  let src = null, state = 'Pixel Cinema', dot = '';
+  if (screen) { src = fileShare ? null : screen; state = fileShare ? "You're playing a local video" : "You're sharing"; dot = 'live'; }
   else if (live && partner.share && t) { src = new MediaStream([t.receiver.track]); state = `${partner.name || 'Partner'} is sharing`; dot = 'live'; }
-  else msg = waitText || (canShare ? 'Nothing on screen yet.\nShare a tab or window to watch together.' : 'Nothing on screen yet.\nYour partner can share from a laptop.');
+  else if (watch.src === 'yt') state = 'YouTube together';
+  stageMode = screen ? (fileShare ? 'file' : 'screen') : src ? 'screen' : watch.src === 'yt' ? 'yt' : 'cinema';
   const cur = v.srcObject && v.srcObject.getVideoTracks()[0], next = src && src.getVideoTracks()[0];
   if (cur !== next) { v.srcObject = src; if (src) v.play().catch(() => {}); }
+  v.hidden = stageMode !== 'screen';
+  $('filev').hidden = stageMode !== 'file';
+  $('cinema').hidden = stageMode !== 'cinema';
+  $('ytf').hidden = stageMode !== 'yt';
+  if (stageMode === 'yt') ytLoad(watch.yt.id); else ytUnload();
+  $('reelPlay').hidden = stageMode !== 'cinema';
+  $('reelPlay').lastChild.textContent = watch.playing ? 'Pause' : 'Play';
+  kickCinema();
   $('sstate').textContent = state;
   $('sdot').className = 'dot ' + dot;
-  $('smsg').textContent = msg;
-  $('smsg').hidden = !msg;
+  $('smsg').textContent = waitText;
+  $('smsg').hidden = !waitText;
   const b = $('shareBtn');
   b.classList.toggle('coral', !!screen);
   b.classList.toggle('blue', !screen);
@@ -354,6 +416,7 @@ function stopShare() {
   if (!screen) return;
   screen.getTracks().forEach((t) => t.stop());
   screen = null; hist = [];
+  if (fileShare) unloadFile();
   shareChanged();
 }
 async function shareChanged() {
@@ -499,7 +562,6 @@ setInterval(async () => {
 
 function applyBg(v) {
   bg = v;
-  $('dframe').style.background = BGS[v] || `center/cover no-repeat url("${v}")`;
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.bg === v);
 }
 function setBg(v) {
@@ -521,7 +583,9 @@ async function uploadBg(file) {
   } catch { alert("Can't open that image."); }
 }
 
-let sceneOn = store.get('dscene', '1') === '1', sceneInit = false, sceneFrames = 0, sceneRaf = 0, lastDraw = 0;
+let sceneOn = store.get('dscene', '1') === '1', sceneInit = false, sceneFrames = 0, boothRaf = 0, boothLast = 0, bgImg = null;
+let shots = null, shooting = false, mirrorOn = true;
+const slotCv = document.createElement('canvas'), tinyCv = document.createElement('canvas');
 let segReady = null, segWorker = null, segBusy = false, segTurn = 0;
 const cuts = [0, 1].map(() => ({ c: document.createElement('canvas'), mask: null, box: null }));
 
@@ -589,21 +653,20 @@ function setScene(on) {
   sceneOn = on;
   store.set('dscene', on ? '1' : '0');
   $('sceneOn').checked = on;
-  if (!on) { $('dframe').classList.remove('scene'); $('sceneNote').textContent = ''; return; }
+  if (!on) { $('sceneNote').textContent = ''; return; }
   $('sceneNote').textContent = 'Loading (about 4 MB, first time only)…';
   loadSegmenter().then(() => {
     $('sceneNote').textContent = '';
-    if (sceneOn) { $('dframe').classList.add('scene'); kickScene(); }
+    kickBooth();
   }).catch(() => { $('sceneNote').textContent = "Same scene isn't available on this device."; setSceneOff(); });
 }
-function setSceneOff() { sceneOn = false; $('sceneOn').checked = false; $('dframe').classList.remove('scene'); }
-const kickScene = () => { if (!sceneRaf) sceneRaf = requestAnimationFrame(drawScene); };
+function setSceneOff() { sceneOn = false; $('sceneOn').checked = false; }
 
-function requestMask(slots) {
+function requestMask(ps) {
   if (segBusy) return;
   for (let n = 0; n < 2; n++) {
-    const i = segTurn = 1 - segTurn, v = slots[i].v;
-    if (!slots[i].on || !v.videoWidth || v.readyState < 2) continue;
+    const i = segTurn = 1 - segTurn, v = ps[i].v;
+    if (!ps[i].on || !v.videoWidth || v.readyState < 2) continue;
     segBusy = true;
     createImageBitmap(v, { resizeWidth: 256, resizeHeight: Math.round((256 * v.videoHeight) / v.videoWidth), resizeQuality: 'low' })
       .then((bmp) => segWorker.postMessage({ i, bmp }, [bmp]))
@@ -611,24 +674,10 @@ function requestMask(slots) {
     return;
   }
 }
-function drawScene(now) {
-  sceneRaf = 0;
-  if (!sceneOn || !segWorker || !roomCode || view !== 'studio') return;
-  sceneRaf = requestAnimationFrame(drawScene);
-  if (now - lastDraw < 1000 / SCENE_FPS) return;
-  lastDraw = now;
-  const me = { v: $('selfv'), on: !!myCam, mirror: true };
-  const you = { v: $('pcam'), on: isLive(pc) && !$('youBox').classList.contains('off'), mirror: false };
-  const slots = role === 'view' ? [you, me] : [me, you];
-  requestMask(slots);
-  const cv = $('scene'), f = $('dframe'), k = Math.min(devicePixelRatio || 1, 1.5, SCENE_MAX_W / f.clientWidth);
-  const W = Math.round(f.clientWidth * k), H = Math.round(f.clientHeight * k);
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const g = cv.getContext('2d');
-  g.clearRect(0, 0, W, H);
-  slots.forEach((s, i) => {
-    const o = cuts[i], b = o.box, v = s.v;
-    if (!s.on || !o.mask || !b || !v.videoWidth) return;
+function drawCutouts(g, W, H, order) {
+  order.forEach((p, pos) => {
+    const o = cuts[p.k], b = o.box, v = p.v;
+    if (!p.on || !o.mask || !b || !v.videoWidth) return;
     const vw = v.videoWidth, vh = v.videoHeight;
     if (o.c.width !== vw || o.c.height !== vh) { o.c.width = vw; o.c.height = vh; }
     const cg = o.c.getContext('2d');
@@ -639,19 +688,218 @@ function drawScene(now) {
     const pad = 0.04, bx0 = Math.max(0, b.x0 - pad), bx1 = Math.min(1, b.x1 + pad), by0 = Math.max(0, b.y0 - pad);
     const sx = bx0 * vw, sw = (bx1 - bx0) * vw, sy = by0 * vh, sh = vh - sy;
     const sc = Math.min((H * 0.9) / sh, (W * 0.6) / sw), dw = sw * sc, dh = sh * sc;
-    const x = (i ? 0.7 : 0.3) * W - dw / 2, y = H - dh;
+    const x = (pos ? 0.7 : 0.3) * W - dw / 2, y = H - dh;
     g.save();
-    if (s.mirror) { g.translate(x + dw, y); g.scale(-1, 1); g.drawImage(o.c, sx, sy, sw, sh, 0, 0, dw, dh); }
+    if (p.mirror) { g.translate(x + dw, y); g.scale(-1, 1); g.drawImage(o.c, sx, sy, sw, sh, 0, 0, dw, dh); }
     else g.drawImage(o.c, sx, sy, sw, sh, x, y, dw, dh);
     g.restore();
   });
+}
+
+const LAYOUTS = { side: ['1 Frame Studio', 1200, 780, 36, 56, 88, 1, 1, 0], strip: ['4-Pose Strip', 640, 1480, 28, 68, 92, 1, 4, 18], polaroid: ['Polaroid Duet', 900, 1020, 42, 54, 168, 1, 1, 0], grid: ['Grid 2×2', 1080, 1080, 36, 60, 84, 2, 2, 20] };
+const FRAMES = {
+  sodium: ['Sodium Pink', '#F3ACF0', '#0A0A0A', '#0A0A0A', '#2370E8', '#0A0A0A'],
+  ink: ['Ink Studio', '#0A0A0A', '#F3ACF0', '#F3ACF0', '#22C98A', '#161616'],
+  paper: ['Paper White', '#FFFFFF', '#0A0A0A', '#0A0A0A', '#D873B3', '#0A0A0A'],
+  blue: ['Cobalt Grid', '#2370E8', '#FFFFFF', '#0A0A0A', '#F3ACF0', '#0A0A0A'],
+  green: ['Mint Booth', '#2BA676', '#0A0A0A', '#0A0A0A', '#FFFFFF', '#0A0A0A'],
+};
+const FILTERS = { natural: ['Natural', 'none'], mono: ['Mono Film', 'grayscale(100%) contrast(116%)'], pixel8: ['Pixel 8-Bit', 'none'], softpink: ['Soft Pink', 'contrast(104%) saturate(112%) brightness(103%)'] };
+function validBooth(o) {
+  o = o && typeof o === 'object' ? o : {};
+  return {
+    layout: o.layout in LAYOUTS ? o.layout : 'side',
+    frame: o.frame in FRAMES ? o.frame : 'sodium',
+    filter: o.filter in FILTERS ? o.filter : 'natural',
+    caption: typeof o.caption === 'string' ? o.caption.slice(0, 44) : '',
+    swapped: o.swapped === true,
+  };
+}
+let booth = validBooth((() => { try { return JSON.parse(store.get('booth', '')); } catch { return null; } })());
+function frameSpec(layout) {
+  const [, W, H, pad, hh, fh, cols, rows, gap] = LAYOUTS[layout], iw = W - pad * 2, ih = H - pad * 2 - hh - fh;
+  const cw = Math.floor((iw - gap * (cols - 1)) / cols), ch = Math.floor((ih - gap * (rows - 1)) / rows), slots = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) slots.push({ x: pad + c * (cw + gap), y: pad + hh + r * (ch + gap), w: cw, h: ch });
+  return { W, H, pad, fy: H - pad - fh + (slots.length === 1 ? 14 : 0), slots };
+}
+function persons() {
+  const me = { k: 0, v: $('selfv'), on: !!myCam, mirror: mirrorOn, sprite: mySprite(), name: myName() || 'You' };
+  const you = { k: 1, v: $('pcam'), on: isLive(pc) && partner.cam, mirror: false, sprite: youSprite(), name: partner.name || 'Partner' };
+  const order = role === 'view' ? [you, me] : [me, you];
+  return { ps: [me, you], order: booth.swapped ? order.reverse() : order };
+}
+const sceneLive = () => sceneOn && !!segWorker;
+const bgImage = () => { if (!bgImg || bgImg.dataset.src !== bg) { bgImg = new Image(); bgImg.dataset.src = bg; bgImg.src = bg; } return bgImg; };
+function paintBg(g, w, h) {
+  const b = BGS[bg];
+  g.fillStyle = b ? b.s[0][0] : '#0e0e0e';
+  g.fillRect(0, 0, w, h);
+  if (!b) { const im = bgImage(); if (im.complete && im.naturalWidth) coverDraw(g, im, 0, 0, w, h, false); return; }
+  if (b.s.length === 1) return;
+  let gr;
+  if (b.r) gr = g.createRadialGradient(w * 0.3, h * 0.2, 0, w * 0.3, h * 0.2, Math.hypot(w * 0.7, h * 0.8));
+  else {
+    const a = (b.a * Math.PI) / 180, dx = Math.sin(a), dy = -Math.cos(a), len = Math.abs(w * dx) + Math.abs(h * dy);
+    gr = g.createLinearGradient(w / 2 - (dx * len) / 2, h / 2 - (dy * len) / 2, w / 2 + (dx * len) / 2, h / 2 + (dy * len) / 2);
+  }
+  for (const [c, p] of b.s) gr.addColorStop(p, c);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, w, h);
+}
+function drawSlot(g, r, order, t, idx) {
+  const sc = slotCv;
+  if (sc.width !== r.w || sc.height !== r.h) { sc.width = r.w; sc.height = r.h; }
+  const sg = sc.getContext('2d');
+  if (sceneLive()) { paintBg(sg, r.w, r.h); drawCutouts(sg, r.w, r.h, order); }
+  else {
+    const hw = Math.floor(r.w / 2);
+    order.forEach((p, k) => {
+      const x = k ? hw : 0, w = k ? r.w - hw : hw;
+      if (p.on && p.v.videoWidth) coverDraw(sg, p.v, x, 0, w, r.h, p.mirror);
+      else drawAvatar(sg, x, 0, w, r.h, p.sprite, t + idx, TONES[p.sprite === 'b' ? 0 : 1], false);
+    });
+  }
+  g.save();
+  if (booth.filter === 'pixel8') {
+    const tw = Math.max(36, Math.round(r.w / 9)), th = Math.max(36, Math.round(r.h / 9));
+    if (tinyCv.width !== tw || tinyCv.height !== th) { tinyCv.width = tw; tinyCv.height = th; }
+    tinyCv.getContext('2d').drawImage(sc, 0, 0, tw, th);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(tinyCv, 0, 0, tw, th, r.x, r.y, r.w, r.h);
+  } else {
+    g.filter = FILTERS[booth.filter][1];
+    g.drawImage(sc, r.x, r.y);
+  }
+  g.restore();
+  if (booth.filter === 'softpink') { g.fillStyle = 'rgba(243,172,240,.16)'; g.fillRect(r.x, r.y, r.w, r.h); }
+}
+const stamp = (d) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()} · ${d.toTimeString().slice(0, 5)}`;
+function renderPrint(cv, frozen) {
+  const sp = frameSpec(booth.layout), [, bgc, fg, border, accent, slotBg] = FRAMES[booth.frame], { W, H, pad } = sp;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'), t = performance.now() / 1000, { order } = persons(), multi = sp.slots.length > 1;
+  g.fillStyle = bgc; g.fillRect(0, 0, W, H);
+  g.strokeStyle = border; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4);
+  g.fillStyle = fg;
+  for (const [x, y] of glyphCells('KINO/DUET').cells) g.fillRect(pad + x * 3, pad + 8 + y * 3, 3, 3);
+  g.font = '600 17px "JetBrains Mono",monospace'; g.textAlign = 'right'; g.textBaseline = 'middle';
+  g.fillText(stamp(new Date()), W - pad, pad + 22);
+  g.textAlign = 'left';
+  sp.slots.forEach((r, i) => {
+    g.fillStyle = slotBg; g.fillRect(r.x, r.y, r.w, r.h);
+    if (frozen && frozen[i]) g.drawImage(frozen[i], r.x, r.y, r.w, r.h);
+    else drawSlot(g, r, order, t, i);
+    const rim = g.createLinearGradient(0, r.y, 0, r.y + 64);
+    rim.addColorStop(0, 'rgba(255,255,255,.14)'); rim.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rim; g.fillRect(r.x, r.y, r.w, 64);
+    g.strokeStyle = border; g.lineWidth = 3; g.strokeRect(r.x, r.y, r.w, r.h);
+    if (!sceneLive()) { g.lineWidth = 2; g.beginPath(); g.moveTo(r.x + Math.floor(r.w / 2), r.y); g.lineTo(r.x + Math.floor(r.w / 2), r.y + r.h); g.stroke(); }
+    if (multi) {
+      g.fillStyle = '#0A0A0A'; g.fillRect(r.x + r.w - 38, r.y + 8, 30, 22);
+      g.fillStyle = '#F3ACF0'; g.font = '600 12px "JetBrains Mono",monospace'; g.textBaseline = 'middle';
+      g.fillText(`0${i + 1}`, r.x + r.w - 31, r.y + 19);
+    }
+  });
+  g.fillStyle = fg; g.textBaseline = 'top';
+  g.font = '600 24px "Inter Tight",sans-serif';
+  g.fillText((booth.caption.trim() || 'Kino Duet Studio').slice(0, 44), pad, sp.fy + 8, W - pad * 2 - 40);
+  g.font = '500 15px "JetBrains Mono",monospace';
+  g.fillText(`${order[0].name} & ${order[1].name} · STUDIO 1 FRAME`.toUpperCase(), pad, sp.fy + 42, W - pad * 2 - 40);
+  drawHeart(g, W - pad - 24, sp.fy + 14, 3, accent);
+}
+const kickBooth = () => { if (!boothRaf) boothRaf = requestAnimationFrame(boothTick); };
+function boothTick(now) {
+  boothRaf = 0;
+  if (!roomCode || view !== 'studio') return;
+  boothRaf = requestAnimationFrame(boothTick);
+  if (now - boothLast < 1000 / BOOTH_FPS) return;
+  boothLast = now;
+  if (sceneLive()) requestMask(persons().ps);
+  renderPrint($('booth'), shots);
   sceneFrames++;
+}
+
+function paintBooth() {
+  for (const [id, key] of [['optLayout', 'layout'], ['optFrame', 'frame'], ['optFilter', 'filter']]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === booth[key]);
+  if (document.activeElement !== $('caption')) $('caption').value = booth.caption;
+  $('shootBtn').lastChild.textContent = shooting ? 'Taking photos…' : frameSpec(booth.layout).slots.length > 1 ? 'Start 4-pose timer (3-2-1)' : 'Take photo together (3-2-1)';
+  $('shootBtn').disabled = $('snapBtn').disabled = shooting;
+}
+function setBooth(patch) {
+  booth = validBooth({ ...booth, ...patch });
+  store.set('booth', JSON.stringify(booth));
+  paintBooth();
+  dcSend({ booth });
+}
+function takeBooth(o) {
+  booth = validBooth(o);
+  store.set('booth', JSON.stringify(booth));
+  paintBooth();
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function beep(hi) {
+  try {
+    const ac = shutter.ac || (shutter.ac = new AudioContext()), o = ac.createOscillator(), gn = ac.createGain();
+    o.type = 'square'; o.frequency.value = hi ? 1320 : 880;
+    gn.gain.setValueAtTime(0.06, ac.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.12);
+    o.connect(gn).connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + 0.13);
+  } catch {}
+}
+function flashIn(id) {
+  const f = document.createElement('i');
+  f.className = 'flash';
+  f.addEventListener('animationend', () => f.remove());
+  $(id).append(f);
+}
+function showCount(n, pose) {
+  $('count').hidden = !n;
+  $('countN').textContent = n;
+  $('countPose').textContent = pose || '';
+}
+async function shoot(remote) {
+  if (shooting || !roomCode) return;
+  if (!remote) dcSend({ shutter: 1 });
+  const code = roomCode, n = frameSpec(booth.layout).slots.length;
+  shooting = true; shots = []; paintBooth();
+  for (let i = 0; i < n && roomCode === code; i++) {
+    for (let c = 3; c > 0 && roomCode === code; c--) { showCount(c, n > 1 ? `POSE 0${i + 1} · SMILE TOGETHER` : ''); beep(false); await wait(720); }
+    showCount(0); beep(true); shutter(); flashIn('sfx');
+    if (n > 1) {
+      const r = frameSpec(booth.layout).slots[i], c = document.createElement('canvas');
+      c.width = r.w; c.height = r.h;
+      drawSlot(c.getContext('2d'), { x: 0, y: 0, w: r.w, h: r.h }, persons().order, performance.now() / 1000, i);
+      shots.push(c);
+      if (i + 1 < n) await wait(650);
+    }
+  }
+  if (roomCode === code) finishPrint(n > 1 ? shots : null);
+  shooting = false; paintBooth();
+  setTimeout(() => { if (!shooting) shots = null; }, 1400);
+}
+function quickSnap() {
+  if (shooting || !roomCode) return;
+  shutter(); flashIn('sfx');
+  finishPrint(null);
+}
+function finishPrint(frozen) {
+  const c = document.createElement('canvas'), now = new Date();
+  renderPrint(c, frozen);
+  const url = c.toDataURL('image/png');
+  $('printImg').src = url;
+  $('printImg').alt = `Duet Studio print: ${booth.caption.trim() || 'Kino Duet Studio'}`;
+  $('printImg').hidden = $('printDl').hidden = false;
+  $('printEmpty').hidden = true;
+  $('printDl').href = url;
+  $('printDl').download = `kino-duet-${booth.layout}-${now.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+  $('printWhen').textContent = now.toTimeString().slice(0, 5);
 }
 
 const ROOTS = {
   nobar: { root: 'nobar', bar: 'nbar', tiles: 'ntiles', info: 'qinfo', msg: 'smsg', video: 'screenv' },
   time: { root: 'time', bar: 'tbar', tiles: null, info: 'reacts', msg: 'tmsg', video: 'tscreen' },
-  studio: { root: 'studio', bar: 'dbar', tiles: null, info: 'dpick', msg: 'dmsg', video: null },
+  studio: { root: 'studio', bar: 'dbar', tiles: null, info: null, msg: 'dmsg', video: null },
 };
 let R = ROOTS.nobar, barTimer = 0;
 let tilePos = (() => { try { return JSON.parse(store.get('tp', '')) || { x: 1, y: 0 }; } catch { return { x: 1, y: 0 }; } })();
@@ -717,10 +965,13 @@ function onRoomView(v) {
   paintTitle();
   if (v === 'studio') {
     if (!sceneInit) { sceneInit = true; setScene(sceneOn); }
-    kickScene();
+    paintBooth();
+    kickBooth();
   }
   if (v !== 'nobar' && !touched) { touched = true; (async () => { if (!myCam) await toggleMedia('video', true); if (!myMic) await toggleMedia('audio', true); })(); }
   if (v === 'time') paintTime();
+  kickAva();
+  renderStage();
   placeTiles();
 }
 function enterRoom(code) {
@@ -738,6 +989,9 @@ function leaveRoom() {
   active = false;
   closeWs(); closePc();
   if (screen) { screen.getTracks().forEach((t) => t.stop()); screen = null; }
+  if (fileShare) unloadFile();
+  watch = { src: 'cinema', reel: 0, playing: true, yt: null };
+  clearChat();
   stopMedia();
   roomCode = room = role = peerId = peerKey = null;
   partner = blankPartner();
@@ -747,7 +1001,6 @@ function leaveRoom() {
   callStart = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
-function placeBoxes() { $('meBox').style.order = role === 'view' ? 1 : 0; }
 
 async function onRoomMsg(m) {
   if (m.t === 'error') {
@@ -755,12 +1008,12 @@ async function onRoomMsg(m) {
     return setWaiting(m.msg);
   }
   if (m.t === 'hosted') {
-    role = 'host'; placeBoxes();
+    role = 'host';
     if (!isLive(pc)) waitPartner();
     return;
   }
   if (m.t === 'joined') {
-    role = 'view'; placeBoxes();
+    role = 'view';
     if (m.host) toPartner({ hello: hostKey() });
     else if (!isLive(pc)) waitPartner();
     return;
@@ -802,9 +1055,9 @@ async function onRoomMsg(m) {
   }
 }
 
-for (const [k, css] of Object.entries(BGS)) {
+for (const [k, def] of Object.entries(BGS)) {
   const b = document.createElement('button');
-  b.dataset.bg = k; b.style.background = css; b.ariaLabel = k;
+  b.dataset.bg = k; b.style.background = bgCss(def); b.ariaLabel = k;
   b.onclick = () => setBg(k);
   $('swatches').append(b);
 }
@@ -822,11 +1075,27 @@ for (const { color, label } of Object.values(LAG)) {
 }
 const hasMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 for (const b of document.querySelectorAll('.media')) { b.hidden = !hasMedia; b.onclick = () => toggleMedia(b.dataset.k); }
+for (const b of document.querySelectorAll('.nc')) { b.setAttribute('aria-pressed', noiseCancel); b.hidden = !window.AudioWorkletNode; b.onclick = () => setNoiseCancel(!noiseCancel); }
 $('shareBtn').hidden = !canShare;
 $('noShare').hidden = canShare;
 $('shareBtn').onclick = () => (screen ? stopShare() : startShare());
 $('stat').onclick = () => { $('qinfo').hidden = !$('qinfo').hidden; drawHist(); showBar(); };
-$('bgBtn').onclick = () => { $('dpick').hidden = !$('dpick').hidden; showBar(); };
+for (const [id, list, key] of [['optLayout', LAYOUTS, 'layout'], ['optFrame', FRAMES, 'frame'], ['optFilter', FILTERS, 'filter']]) {
+  for (const [k, v] of Object.entries(list)) {
+    const b = document.createElement('button');
+    b.className = id === 'optFrame' ? 'frame' : 'btn';
+    b.dataset.v = k; b.textContent = v[0];
+    if (id === 'optFrame') { b.style.background = v[1]; b.style.color = v[2]; }
+    b.onclick = () => setBooth({ [key]: k });
+    $(id).append(b);
+  }
+}
+$('caption').oninput = () => setBooth({ caption: $('caption').value });
+$('swapBtn').onclick = () => setBooth({ swapped: !booth.swapped });
+$('smirror').onclick = () => { mirrorOn = !mirrorOn; $('smirror').setAttribute('aria-pressed', mirrorOn); };
+$('shootBtn').onclick = () => shoot(false);
+$('snapBtn').onclick = quickSnap;
+paintBooth();
 $('bgUp').onclick = () => $('bgFile').click();
 $('sceneOn').onchange = () => setScene($('sceneOn').checked);
 $('bgFile').onchange = () => { const f = $('bgFile').files[0]; $('bgFile').value = ''; if (f) uploadBg(f); };
@@ -885,17 +1154,19 @@ function paintTime() {
   }
   $('modeBtn').lastChild.textContent = timeMode === 'pip' ? 'Split 50/50' : 'PiP mode';
   $('modeBtn').setAttribute('aria-pressed', timeMode === 'split');
-  if (!avaRaf) avaRaf = requestAnimationFrame(drawAvas);
+  kickAva();
 }
+const kickAva = () => { if (!avaRaf) avaRaf = requestAnimationFrame(drawAvas); };
+const AVA_FEEDS = { time: [['fMe', 'novid', true], ['fYou', 'novid', false]], nobar: [['nMe', 'off', true], ['nYou', 'off', false]] };
 function drawAvas(now) {
   avaRaf = 0;
-  if (!roomCode || view !== 'time') return;
-  const feeds = [['fMe', mySprite(), 0], ['fYou', youSprite(), 1]].filter(([id]) => $(id).classList.contains('novid'));
+  if (!roomCode || !AVA_FEEDS[view]) return;
+  const feeds = AVA_FEEDS[view].filter(([id, cls]) => $(id).classList.contains(cls)).map(([id, , me]) => [id, me ? mySprite() : youSprite()]);
   if (!feeds.length) return;
   avaRaf = requestAnimationFrame(drawAvas);
   if (now - avaLast < 110) return;
   avaLast = now;
-  for (const [id, who, k] of feeds) {
+  for (const [id, who] of feeds) {
     const cv = $(id).querySelector('.ava'), w = cv.clientWidth, h = cv.clientHeight;
     if (!w) continue;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -911,7 +1182,7 @@ function showReact(sym, theirs) {
   el.textContent = sym;
   el.style.left = 10 + Math.random() * 70 + '%';
   el.addEventListener('animationend', () => el.remove());
-  $('tfx').append(el);
+  $(view === 'nobar' ? 'nfx' : 'tfx').append(el);
 }
 function sendReact(sym) {
   showReact(sym, false);
@@ -932,7 +1203,7 @@ function shutter() {
   } catch {}
 }
 function coverDraw(g, src, x, y, w, h, mirror) {
-  const sw = src.videoWidth, sh = src.videoHeight, s = Math.max(w / sw, h / sh), cw = w / s, ch = h / s;
+  const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight, s = Math.max(w / sw, h / sh), cw = w / s, ch = h / s;
   g.save();
   if (mirror) { g.translate(x + w, y); g.scale(-1, 1); x = 0; y = 0; }
   g.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h);
@@ -940,10 +1211,7 @@ function coverDraw(g, src, x, y, w, h, mirror) {
 }
 function livePhoto() {
   shutter();
-  const f = document.createElement('i');
-  f.className = 'flash';
-  f.addEventListener('animationend', () => f.remove());
-  $('tfx').append(f);
+  flashIn('tfx');
   const W = 1200, H = 820, c = document.createElement('canvas'), g = c.getContext('2d'), now = new Date();
   c.width = W; c.height = H;
   g.fillStyle = '#0A0A0A'; g.fillRect(0, 0, W, H);
@@ -993,3 +1261,209 @@ for (const b of document.querySelectorAll('.pc')) {
     else ft.dataset.corner = CORNERS[(CORNERS.indexOf(ft.dataset.corner) + 1) % CORNERS.length];
   };
 }
+
+const REELS = [
+  { title: 'Rooftop Night · 01', sub: 'Pixel city, sodium sky and two cinema seats', pal: ['#0A0A0A', '#2370E8', '#F3ACF0', '#FFFFFF'], speed: 3 },
+  { title: 'Night Train · 02', sub: "Station lights drift toward your partner's city", pal: ['#0A0A0A', '#2BA676', '#A98BF7', '#F3ACF0'], speed: 12 },
+  { title: 'Rain at the Corner Cafe · 03', sub: 'Pixel rain on the window, warm lamps inside', pal: ['#0A0A0A', '#D873B3', '#FF5A5A', '#22C98A'], speed: 3, rain: true },
+];
+const canFile = !!HTMLMediaElement.prototype.captureStream;
+const YT = 'https://www.youtube.com';
+
+function drawCinema(g, w, h, reel, t, playing) {
+  const [bg, mid, hi, white] = reel.pal, px = Math.max(8, Math.floor(w / 80)), hz = Math.floor(h * 0.64);
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = mid;
+  for (let y = Math.ceil(hz * 0.45 / (px * 2)) * px * 2; y < hz; y += px * 2) { g.globalAlpha = ((y - hz * 0.45) / (hz * 0.55)) * 0.45; g.fillRect(0, y, w, px); }
+  g.globalAlpha = 1;
+  const mx = Math.floor(w * 0.74), my = Math.floor(h * 0.24), r = px * 4;
+  g.fillStyle = hi;
+  for (let dy = -r; dy <= r; dy += px) for (let dx = -r; dx <= r; dx += px) if (dx * dx + dy * dy <= r * r) g.fillRect(mx + dx, my + dy, px, px);
+  for (let i = 0; i < 28; i++) if (Math.floor(t * 2 + i) % 4) { g.fillStyle = i % 3 ? white : hi; g.fillRect(((i * 97 + 13) % 76) * px, ((i * 53 + 7) % 28) * px, px / 2, px / 2); }
+  const bw = px * 6, loop = bw * 12, scroll = Math.floor(t * reel.speed) * px;
+  for (let i = 0; i < Math.ceil(w / bw) + 2; i++) {
+    const bx = ((i * bw - (scroll % loop) + loop) % loop) - bw, bh = px * (6 + ((i * 31 + REELS.indexOf(reel) * 17) % 11) * 2), by = hz - bh;
+    g.fillStyle = '#141414'; g.fillRect(bx, by, bw - px / 2, bh);
+    for (let wy = by + px; wy < hz - px; wy += px * 2) for (let wx = bx + px; wx < bx + bw - px * 1.5; wx += px * 2) if ((wx + wy + i) % 3 === 0) { g.fillStyle = (i + wy) % 2 ? white : hi; g.fillRect(wx, wy, px, px); }
+  }
+  if (reel.rain) { g.fillStyle = white; for (let i = 0; i < 40; i++) g.fillRect((i * 67 + Math.floor(t * 30)) % w, (i * 89 + Math.floor(t * 140)) % h, 2, px * 2); }
+  g.fillStyle = mid; g.fillRect(0, hz, w, 3);
+  g.fillStyle = '#101010'; g.fillRect(0, hz + 3, w, h - hz);
+  const k = Math.min(2.4, Math.max(1, 560 / ($('cinema').clientWidth || 960))), bx = 20 * k, bh = 48 * k, cw = Math.min(w - 2 * bx, 340 * k);
+  g.fillStyle = '#0A0A0A'; g.fillRect(bx, h - bx - bh, cw, bh);
+  g.strokeStyle = hi; g.lineWidth = k; g.strokeRect(bx, h - bx - bh, cw, bh);
+  g.textBaseline = 'top';
+  g.fillStyle = hi; g.font = `600 ${13 * k}px "Inter Tight",sans-serif`; g.fillText(reel.title, bx + 12 * k, h - bx - bh + 10 * k, cw - 24 * k);
+  g.fillStyle = '#FFFFFF'; g.font = `400 ${12 * k}px "Inter Tight",sans-serif`; g.fillText(playing ? reel.sub : 'Paused · press Play to continue', bx + 12 * k, h - bx - bh + 30 * k, cw - 24 * k);
+}
+const kickCinema = () => { if (!cineRaf) cineRaf = requestAnimationFrame(cinemaTick); };
+function cinemaTick(now) {
+  cineRaf = 0;
+  if (!roomCode || view !== 'nobar' || stageMode !== 'cinema') { cineLast = 0; return; }
+  cineRaf = requestAnimationFrame(cinemaTick);
+  if (now - cineLast < 100) return;
+  if (watch.playing && cineLast) reelT += (now - cineLast) / 1000;
+  cineLast = now;
+  const c = $('cinema');
+  drawCinema(c.getContext('2d'), c.width, c.height, REELS[watch.reel], reelT, watch.playing);
+}
+
+const ytId = (raw) => {
+  try {
+    const u = new URL(raw.trim()), h = u.hostname.replace(/^(www|m)\./, '');
+    const id = h === 'youtu.be' ? u.pathname.split('/')[1] : h === 'youtube.com' ? (u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(embed|shorts|live)\//.test(u.pathname) ? u.pathname.split('/')[2] : '') : '';
+    return /^[\w-]{11}$/.test(id || '') ? id : null;
+  } catch { return null; }
+};
+const ytPos = (y) => y.t + (y.playing ? (Date.now() - y.at) / 1000 : 0);
+function ytLoad(id) {
+  const f = $('ytf');
+  if (f.dataset.id === id) return;
+  f.dataset.id = id; ytReady = false; ytNow = { state: -1, t: 0 };
+  f.src = `${YT}/embed/${id}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+}
+function ytUnload() {
+  const f = $('ytf');
+  if (!f.dataset.id) return;
+  delete f.dataset.id; ytReady = false;
+  f.removeAttribute('src');
+}
+const ytCmd = (func, args = []) => { const w = $('ytf').contentWindow; if (w) w.postMessage(JSON.stringify({ event: 'command', func, args }), YT); };
+function ytApply() {
+  if (!ytReady || stageMode !== 'yt' || !watch.yt) return;
+  const y = watch.yt, t = ytPos(y);
+  ytQuiet = Date.now() + 1500;
+  if (Math.abs(ytNow.t - t) > 2) ytCmd('seekTo', [t, true]);
+  ytCmd(y.playing ? 'playVideo' : 'pauseVideo');
+}
+function ytState(st) {
+  if (st === ytNow.state) return;
+  ytNow.state = st;
+  if ((st !== 1 && st !== 2) || Date.now() < ytQuiet || !watch.yt) return;
+  watch.yt = { id: watch.yt.id, playing: st === 1, t: ytNow.t, at: Date.now() };
+  dcSend({ watch: watchMsg(false) });
+}
+function ytJump() {
+  const y = watch.yt;
+  if (!y || Date.now() < ytQuiet || ytNow.state < 1 || Math.abs(ytNow.t - ytPos(y)) <= 3) return;
+  watch.yt = { id: y.id, playing: ytNow.state !== 2, t: ytNow.t, at: Date.now() };
+  dcSend({ watch: watchMsg(false) });
+}
+$('ytf').addEventListener('load', () => {
+  clearInterval(ytHello);
+  let n = 0;
+  const hello = () => { const w = $('ytf').contentWindow; if (ytReady || ++n > 20 || !w) return clearInterval(ytHello); w.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT); };
+  hello();
+  ytHello = setInterval(hello, 500);
+});
+addEventListener('message', (e) => {
+  if (e.origin !== YT || e.source !== $('ytf').contentWindow || typeof e.data !== 'string') return;
+  let m;
+  try { m = JSON.parse(e.data); } catch { return; }
+  if (m.event === 'onReady' && !ytReady) { ytReady = true; ytApply(); }
+  const info = m.info;
+  if (m.event === 'infoDelivery' && info && typeof info === 'object') {
+    if (!ytReady) { ytReady = true; ytApply(); }
+    if (typeof info.playerState === 'number') ytState(info.playerState);
+    if (typeof info.currentTime === 'number') { ytNow.t = info.currentTime; ytJump(); }
+  }
+  if (m.event === 'onStateChange' && typeof info === 'number') ytState(info);
+});
+
+function watchMsg(pick) {
+  const y = watch.yt;
+  return { src: watch.src, reel: watch.reel, playing: watch.playing, yt: y && { id: y.id, playing: y.playing, t: ytPos(y) }, pick };
+}
+function setWatch(w) {
+  watch = w;
+  if (screen) stopShare();
+  renderStage();
+  ytApply();
+  dcSend({ watch: watchMsg(true) });
+}
+function takeWatch(w) {
+  const yt = w.src === 'yt' && w.yt && typeof w.yt.id === 'string' && /^[\w-]{11}$/.test(w.yt.id);
+  const reel = Number.isInteger(w.reel) ? Math.abs(w.reel) % REELS.length : 0;
+  if (reel !== watch.reel) reelT = 0;
+  watch = { src: yt ? 'yt' : 'cinema', reel, playing: w.playing !== false, yt: yt ? { id: w.yt.id, playing: !!w.yt.playing, t: Math.max(0, Number(w.yt.t) || 0), at: Date.now() } : null };
+  if (w.pick === true && screen) stopShare();
+  renderStage();
+  ytApply();
+}
+
+async function shareFile(f) {
+  if (!f || !roomCode) return;
+  if (screen) stopShare();
+  const v = $('filev');
+  fileUrl = URL.createObjectURL(f);
+  v.src = fileUrl;
+  fileShare = true;
+  try { await v.play(); } catch {}
+  const s = v.captureStream();
+  if (!s.getVideoTracks().length) await new Promise((r) => { s.addEventListener('addtrack', r, { once: true }); setTimeout(r, 3000); });
+  const vt = s.getVideoTracks()[0];
+  if (!vt || v.src !== fileUrl) { unloadFile(); renderStage(); return; }
+  if ('contentHint' in vt) vt.contentHint = 'motion';
+  screen = s; hist = [];
+  shareChanged();
+}
+function unloadFile() {
+  const v = $('filev');
+  fileShare = false;
+  v.pause(); v.removeAttribute('src'); v.load();
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl = '';
+}
+
+function addChat(text, mine, sys) {
+  const el = document.createElement('div'), p = document.createElement('p');
+  el.className = 'cmsg' + (mine ? ' mine' : '') + (sys ? ' sys' : '');
+  if (!sys) {
+    const h = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span');
+    h.className = 'cm';
+    n.textContent = mine ? myName() || 'You' : partner.name || 'Partner';
+    t.textContent = new Date().toTimeString().slice(0, 5);
+    h.append(n, t);
+    el.append(h);
+    chatN++;
+  }
+  p.textContent = text;
+  el.append(p);
+  const list = $('clist');
+  list.querySelector('.cempty').hidden = true;
+  list.append(el);
+  while (list.children.length > 201) list.children[1].remove();
+  list.scrollTop = list.scrollHeight;
+  $('chatN').textContent = chatN + (chatN === 1 ? ' message' : ' messages');
+}
+function clearChat() {
+  const list = $('clist');
+  while (list.children.length > 1) list.lastChild.remove();
+  list.firstElementChild.hidden = false;
+  chatN = 0;
+  $('chatN').textContent = '0 messages';
+}
+
+$('chatForm').onsubmit = (e) => {
+  e.preventDefault();
+  const text = $('chatIn').value.trim();
+  if (!text) return;
+  if (!dc || dc.readyState !== 'open') return addChat("Your partner isn't here yet. Messages send once you're together.", false, true);
+  dcSend({ chat: text });
+  addChat(text, true);
+  $('chatIn').value = '';
+};
+$('fileBtn').hidden = !canFile;
+$('fileBtn').onclick = () => $('fileIn').click();
+$('fileIn').onchange = () => { const f = $('fileIn').files[0]; $('fileIn').value = ''; shareFile(f); };
+$('ytBtn').onclick = () => { const f = $('ytForm'); f.hidden = !f.hidden; $('ytBtn').setAttribute('aria-expanded', !f.hidden); if (!f.hidden) $('ytUrl').focus(); };
+$('ytForm').onsubmit = (e) => {
+  e.preventDefault();
+  const id = ytId($('ytUrl').value);
+  $('ytErr').hidden = !!id;
+  if (!id) { $('ytErr').textContent = 'Paste a valid YouTube link (youtube.com/watch?v=… or youtu.be/…).'; return; }
+  $('ytForm').hidden = true; $('ytBtn').setAttribute('aria-expanded', 'false'); $('ytUrl').value = '';
+  setWatch({ ...watch, src: 'yt', yt: { id, playing: true, t: 0, at: Date.now() } });
+};
+$('reelBtn').onclick = () => { reelT = 0; setWatch({ ...watch, src: 'cinema', reel: stageMode === 'cinema' ? (watch.reel + 1) % REELS.length : watch.reel, playing: true, yt: null }); };
+$('reelPlay').onclick = () => setWatch({ ...watch, playing: !watch.playing });

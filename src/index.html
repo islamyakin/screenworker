@@ -142,41 +142,77 @@
 
     <div id="nobar" class="rv">
       <div class="stage">
-        <article class="screen">
-          <header class="cap">
-            <span class="name"><span class="dot" id="sdot"></span><b id="sstate">Nothing on screen</b></span>
-            <button id="stat" aria-label="Quality and lag">Quality ▾</button>
-          </header>
-          <div class="vbox">
-            <video id="screenv" playsinline autoplay muted></video>
-            <div class="msg" id="smsg"></div>
+        <div class="nmain">
+          <article class="screen">
+            <header class="cap">
+              <span class="name"><span class="dot" id="sdot"></span><b id="sstate">Pixel Cinema</b></span>
+              <button id="stat" aria-label="Quality and lag">Quality ▾</button>
+            </header>
+            <div class="vbox">
+              <canvas id="cinema" width="960" height="540" aria-label="Pixel Cinema screen"></canvas>
+              <iframe id="ytf" title="YouTube player for both of you" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" hidden></iframe>
+              <video id="filev" playsinline controls hidden></video>
+              <video id="screenv" playsinline autoplay muted></video>
+              <div class="fx" id="nfx" aria-live="polite"></div>
+              <div class="msg" id="smsg" hidden></div>
+            </div>
+            <div id="qinfo" class="info" hidden>
+              <label class="lbl" for="q1">When you share, send at most</label>
+              <select class="inp" id="q1"></select>
+              <label class="lbl" for="vq">When your partner shares, receive</label>
+              <select class="inp" id="vq"><option value="auto">Auto, follow my network</option></select>
+              <p class="note" id="vnow"></p>
+              <canvas class="hist" id="vhist"></canvas>
+              <p class="note" id="vwhy"></p>
+              <p class="note mono" id="vnum"></p>
+              <div class="legend"></div>
+            </div>
+          </article>
+          <div class="srcbar">
+            <button class="btn blue" id="shareBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v9h-13zM5 14.5h6M8 9V5M6 7l2-2 2 2"/></svg><span>Share screen</span></button>
+            <button class="btn" id="fileBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.5V2M5 5l3-3 3 3M2 10v4h12v-4"/></svg><span>Local video</span></button>
+            <input type="file" id="fileIn" accept="video/*" hidden>
+            <button class="btn" id="ytBtn" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h13v9h-13zM6.5 6v4l3.5-2z"/></svg><span>YouTube link</span></button>
+            <button class="btn" id="reelBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v11h-13zM4 2.5v11M12 2.5v11M1.5 6h2.5M1.5 10h2.5M12 6h2.5M12 10h2.5"/></svg><span>Pixel Cinema</span></button>
+            <button class="btn" id="reelPlay"><span>Pause</span></button>
           </div>
-          <div id="qinfo" class="info" hidden>
-            <label class="lbl" for="q1">When you share, send at most</label>
-            <select class="inp" id="q1"></select>
-            <label class="lbl" for="vq">When your partner shares, receive</label>
-            <select class="inp" id="vq"><option value="auto">Auto, follow my network</option></select>
-            <p class="note" id="vnow"></p>
-            <canvas class="hist" id="vhist"></canvas>
-            <p class="note" id="vwhy"></p>
-            <p class="note mono" id="vnum"></p>
-            <div class="legend"></div>
-          </div>
-        </article>
-        <div class="tiles" id="ntiles">
-          <div class="tile me off" data-off="Camera off"><video id="mytile" playsinline autoplay muted></video><span class="who">You</span></div>
-          <div class="tile you off" data-off="Waiting…"><video id="ptile" playsinline autoplay muted></video><span class="who pname">Partner</span></div>
+          <form class="ytform" id="ytForm" novalidate hidden>
+            <label class="sr" for="ytUrl">YouTube link to watch together</label>
+            <input class="inp" id="ytUrl" type="url" placeholder="Paste a YouTube link (https://youtu.be/...)" autocomplete="off">
+            <button class="pri" type="submit"><span>Play together</span></button>
+            <p class="err" id="ytErr" role="alert" hidden></p>
+          </form>
+          <footer class="bar" id="nbar">
+            <button class="btn unmute" hidden>Turn on sound</button>
+            <button class="btn media" data-k="video">Camera</button>
+            <button class="btn media" data-k="audio">Mic</button>
+            <button class="btn nc" aria-pressed="true" title="Filter out background noise from your mic">Noise cancel</button>
+            <button class="btn fs">Full screen</button>
+            <button class="pri" data-go="studio"><span>To Duet Studio</span></button>
+            <button class="btn coral leave">Leave</button>
+          </footer>
+          <p class="note" id="noShare" hidden>This device can't share its screen (usually phones). Your partner can share from a laptop.</p>
         </div>
+        <aside class="side">
+          <div class="tiles" id="ntiles">
+            <div class="tile me off" id="nMe"><video id="mytile" playsinline autoplay muted></video><canvas class="ava"></canvas><span class="who">You</span></div>
+            <div class="tile you off" id="nYou"><video id="ptile" playsinline autoplay muted></video><canvas class="ava"></canvas><span class="who pname">Partner</span></div>
+          </div>
+          <div class="rxbox">
+            <span class="plbl">(Quick reactions)</span>
+            <div class="rxgrid"><button class="btn sm mono" data-react="♥" aria-label="Send a heart">♥</button><button class="btn sm mono" data-react="★" aria-label="Send a star">★</button><button class="btn sm mono" data-react="HAHA">HAHA</button><button class="btn sm mono" data-react="MISS YOU">MISS YOU</button></div>
+          </div>
+          <div class="chat">
+            <div class="chathead"><span class="plbl">(Chat for two)</span><span class="mono" id="chatN">0 messages</span></div>
+            <div class="clist" id="clist"><p class="cempty">No messages yet. Say hi or send a reaction while the film plays.</p></div>
+            <form class="cform" id="chatForm">
+              <label class="sr" for="chatIn">Message to your partner</label>
+              <input id="chatIn" maxlength="240" placeholder="Write to your partner…" autocomplete="off">
+              <button type="submit"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8 14.5 2l-3 12-4-4.5zM7.5 9.5 14.5 2"/></svg><span>Send</span></button>
+            </form>
+          </div>
+        </aside>
       </div>
-      <footer class="bar" id="nbar">
-        <button class="btn blue" id="shareBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v9h-13zM5 14.5h6M8 9V5M6 7l2-2 2 2"/></svg><span>Share screen</span></button>
-        <button class="btn unmute" hidden>Turn on sound</button>
-        <button class="btn media" data-k="video">Camera</button>
-        <button class="btn media" data-k="audio">Mic</button>
-        <button class="btn fs">Full screen</button>
-        <button class="btn coral leave">Leave</button>
-      </footer>
-      <p class="note" id="noShare" hidden>This device can't share its screen (usually phones). Your partner can share from a laptop.</p>
     </div>
 
     <div id="time" class="rv" hidden>
@@ -197,6 +233,7 @@
         <button class="btn unmute" hidden>Turn on sound</button>
         <button class="btn media" data-k="video"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5"/></svg><span>Camera</span></button>
         <button class="btn media" data-k="audio"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5h4v6H6zM3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/></svg><span>Mic</span></button>
+        <button class="btn sm2 nc" aria-pressed="true" title="Filter out background noise from your mic"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h2l1.5-4 2 8 2-6 1.5 2h4M12.5 3.5l2-2M12.5 12.5l2 2"/></svg><span>Noise cancel</span></button>
         <button class="btn share2"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v9h-13zM5 14.5h6M8 9V5M6 7l2-2 2 2"/></svg><span>Share screen</span></button>
         <button class="btn sm2" id="modeBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v11h-13zM8 2.5v11"/></svg><span>Split 50/50</span></button>
         <button class="btn sm2" id="mirrorBtn" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M6 4 2 12h4zM10 4l4 8h-4z"/></svg><span>Mirror</span></button>
@@ -209,31 +246,51 @@
 
     <div id="studio" class="rv" hidden>
       <div class="stage">
-        <article class="screen">
-          <div class="vbox">
-            <div id="dframe">
-              <canvas id="scene"></canvas>
-              <div class="dbox" id="meBox" data-off="Camera off"><video id="selfv" playsinline autoplay muted></video><span>You</span></div>
-              <div class="dbox off" id="youBox" data-off=""><video id="pcam" playsinline autoplay muted></video><span class="pname" id="youLabel">Partner</span><div class="msg" id="dmsg"></div></div>
+        <div class="smain">
+          <div class="boothbox">
+            <canvas id="booth" aria-label="Live Duet Studio print with both cameras in one frame"></canvas>
+            <div class="count" id="count" aria-live="assertive" hidden><b id="countN">3</b><span id="countPose"></span></div>
+            <div class="fx" id="sfx"></div>
+            <div class="msg" id="dmsg" hidden></div>
+          </div>
+          <div class="shutter">
+            <button class="pri" id="shootBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5M8 4v4l2.5 1.5M8 14.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11"/></svg><span>Take photo together (3-2-1)</span></button>
+            <button class="btn" id="snapBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.5 3 9h5l-1 5.5L13 7H8z"/></svg><span>Quick snap</span></button>
+          </div>
+          <footer class="bar" id="dbar">
+            <button class="btn unmute" hidden>Turn on sound</button>
+            <button class="btn media" data-k="video">Camera</button>
+            <button class="btn media" data-k="audio">Mic</button>
+            <button class="btn nc" aria-pressed="true" title="Filter out background noise from your mic">Noise cancel</button>
+            <button class="btn" id="swapBtn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3"/></svg><span>Swap frame</span></button>
+            <button class="btn" id="smirror" aria-pressed="true">Mirror</button>
+            <button class="btn fs">Full screen</button>
+            <button class="btn coral leave">Leave</button>
+          </footer>
+        </div>
+        <aside class="side">
+          <div class="spanel" data-surface="paper">
+            <div><b class="slbl">Layout</b><div class="opts two" id="optLayout"></div></div>
+            <div><b class="slbl">Frame</b><div class="opts wrapx" id="optFrame"></div></div>
+            <div><b class="slbl">Filter</b><div class="opts four" id="optFilter"></div></div>
+            <div><label class="slbl" for="caption">Caption</label><input class="inp" id="caption" maxlength="44" placeholder="Saturday night, together" autocomplete="off"></div>
+            <div>
+              <b class="slbl">Background</b>
+              <div class="swatches" id="swatches"></div>
+              <label class="chk"><input type="checkbox" id="sceneOn"> Same scene: cut you both out of your rooms</label>
+              <p class="note" id="sceneNote"></p>
+              <div class="row"><button class="btn sm" id="bgUp">Upload image</button><input type="file" id="bgFile" accept="image/*" hidden><span class="note">Your partner sees the same settings.</span></div>
             </div>
           </div>
-          <div id="dpick" class="info" hidden>
-            <b>Background</b>
-            <div class="swatches" id="swatches"></div>
-            <label class="chk"><input type="checkbox" id="sceneOn"> Same scene: cut you both out of your rooms</label>
-            <p class="note" id="sceneNote"></p>
-            <div class="row"><button class="btn sm" id="bgUp">Upload image</button><input type="file" id="bgFile" accept="image/*" hidden><span class="note">Your partner sees the same background.</span></div>
+          <div class="printcard" data-surface="sodium">
+            <div class="phead"><b>Latest print</b><span class="mono" id="printWhen"></span></div>
+            <p class="pempty" id="printEmpty">Press <b>Take photo together</b> or <b>Quick snap</b> to print your duet photo.</p>
+            <img id="printImg" alt="" hidden>
+            <a class="pri" id="printDl" download hidden><span>Download PNG</span></a>
           </div>
-        </article>
+        </aside>
       </div>
-      <footer class="bar" id="dbar">
-        <button class="btn unmute" hidden>Turn on sound</button>
-        <button class="btn media" data-k="video">Camera</button>
-        <button class="btn media" data-k="audio">Mic</button>
-        <button class="btn" id="bgBtn">Background</button>
-        <button class="btn fs">Full screen</button>
-        <button class="btn coral leave">Leave</button>
-      </footer>
+      <div class="srcvid" aria-hidden="true"><video id="selfv" playsinline autoplay muted></video><video id="pcam" playsinline autoplay muted></video></div>
     </div>
   </div>
   <audio id="sound" autoplay></audio>

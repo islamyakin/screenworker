@@ -58,12 +58,12 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Video mengalir peer-to-peer lewat WebRTC dan **tidak lewat server**. Server hanya signaling (meneruskan offer/answer/ICE) dan menyajikan halaman.
 - Ruang khusus berdua (pilihan pemilik, mengikuti desain kino.zip). Versi lama satu host ke 12 penonton dengan topologi mesh sudah dihapus beserta halaman `view.html`, `host.js`, `view.js`.
 - Satu `RTCPeerConnection` per ruang dengan empat transceiver `sendrecv` dalam urutan tetap: mic, kamera, video layar, audio layar (`T_MIC`, `T_CAM`, `T_SCR`, `T_SCA`). Urutannya sama di kedua sisi karena penjawab membuat transceiver dari m-line offer. Semua ganti mic/kamera/layar cukup `replaceTrack`, tanpa negosiasi ulang.
-- DataChannel `st` dibuat pemegang ruang sebelum offer. Lewat situ yang berbagi mengirim `{hs}` (statistik pengirim) dan yang menonton mengirim `{rx}` (sampel penerima), tidak lewat server.
+- DataChannel `st` dibuat pemegang ruang sebelum offer. Lewat situ yang berbagi mengirim `{hs}` (statistik pengirim) dan yang menonton mengirim `{rx}` (sampel penerima), tidak lewat server. Reaksi `{react}`, obrolan `{chat}`, dan tontonan Nobar `{watch}` juga lewat situ.
 - Siapa pun bisa berbagi layar. Status berbagi ikut di `me.share`. Kalau pasangan mulai berbagi saat kita masih berbagi, punya kita berhenti (`partnerState`), jadi yang tampil selalu satu layar.
 - Semua suara pasangan (mic + audio layar) diputar satu elemen `<audio id="sound">`. Semua elemen video `muted`, jadi pindah tab tidak memengaruhi suara dan hanya satu tempat yang perlu tombol Turn on sound (hanya muncul kalau `play()` ditolak dengan `NotAllowedError`).
 - Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. HP data seluler terbukti macet di "Connecting…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
-- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 91 KB mentah, 28 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
+- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 119 KB mentah, 37 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
 
 ### Siapa memegang ruang
 
@@ -91,7 +91,7 @@ Isi `data` di signal
 - `{ice}` kandidat ICE, di-queue kalau remoteDescription belum ada
 - `{hello}`, `{full}`, `{again}` (minta koneksi dibuat ulang, saat `failed`, `disconnected` lebih dari 4 detik, atau decoder macet)
 - `{me:{cam, mic, share, q, name}}` status sendiri. `q` adalah tingkat kualitas yang mau diterima, `name` nama panggilan (dipotong 28 karakter, dipasang lewat `textContent`)
-- `{bg}` latar Duet Studio
+- `{bg}` latar Duet Studio. Pengaturan photobooth `{booth}` dan `{shutter}` lewat DataChannel
 
 `server.js` punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB (cukup untuk foto latar). Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi. Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Form beranda menerima kode huruf besar atau link lalu mengecilkannya.
 
@@ -119,7 +119,9 @@ Isi `data` di signal
 
 - Kamera 640×480 maks 24 fps, mic dengan echoCancellation/noiseSuppression/autoGainControl. AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
 - Di Nobar mic dan kamera tidak nyala sendiri (nonton film dengan mic nyala bisa memantulkan suara film). Saat tab Duet Time atau Duet Studio pertama dibuka di ruang itu, keduanya dinyalakan otomatis, kecuali pengguna sudah pernah menekan tombolnya.
-- Tombol Mic/Camera ada di bar kedua tab (`.media`), statusnya lewat `aria-pressed` (hijau saat nyala).
+- Tombol Mic/Camera ada di bar tiap tab (`.media`), statusnya lewat `aria-pressed` (hijau saat nyala).
+- Noise cancel (permintaan pemilik, tombol `.nc`, localStorage `nc`, bawaan nyala) mengalirkan mic lewat RNNoise sebelum dikirim. Pakai `@sapphi-red/web-noise-suppressor@0.4.2` dari jsDelivr, tanpa script utamanya. Cukup `audioWorklet.addModule(.../rnnoise/workletProcessor.js)`, fetch `rnnoise_simd.wasm` atau `rnnoise.wasm` (sekitar 150 KB, dimuat saat mic pertama dinyalakan), lalu `AudioWorkletNode` bernama `@sapphi-red/web-noise-suppressor/rnnoise` di `AudioContext` 48 kHz. Yang dikirim `micOut` (hasil `MediaStreamDestination`), `myMic` tetap track asli untuk dimatikan.
+- Noise suppression bawaan browser tetap nyala di bawah RNNoise. Kalau worklet atau wasm gagal dimuat, atau `AudioContext` tidak mau jalan dalam 500 ms, mic asli yang dikirim. Di Duet Time HP tombolnya disembunyikan supaya dock muat satu baris, pengaturannya ikut dari tab lain.
 
 ### Layar penuh
 
@@ -139,9 +141,14 @@ Isi `data` di signal
 
 ### Duet Studio
 
-- Dua kamera berdampingan dalam satu bingkai (bertumpuk di HP tegak), di atas latar yang dipilih salah satu dari mereka.
+- Photobooth mengikuti `DuetStudioView.tsx` dan `photoboothLogic.ts` di `kino (1).zip`. Pratinjau adalah cetakannya sendiri, digambar `renderPrint` ke `#booth` 20 fps (`BOOTH_FPS`) selama tab Studio tampil. Header pixel KINO/DUET, tanggal, slot foto, teks foto, nama berdua, hati pixel.
+- Layout (`LAYOUTS`, ukuran slot dari `frameSpec`) 1 Frame Studio 1200×780, 4-Pose Strip 640×1480, Polaroid Duet 900×1020, Grid 2×2 1080×1080. Bingkai `FRAMES` (5 warna), filter `FILTERS` (Natural, Mono Film, Soft Pink lewat `ctx.filter`, Pixel 8-Bit lewat kanvas kecil tanpa smoothing), teks foto maks 44 karakter, dan Swap frame. Semua disimpan di localStorage `booth` dan disinkronkan lewat `{booth}` (divalidasi `validBooth`). Pemegang ruang mengirimnya saat DataChannel terbuka. Cermin hanya lokal.
+- Isi tiap slot digambar dulu ke `slotCv` lalu diberi filter. Kalau Same scene hidup, isinya latar (`paintBg`, preset `BGS` digambar ulang sebagai gradien kanvas, foto unggahan lewat `Image`) plus potongan orang (`drawCutouts`). Kalau tidak, dua kamera berdampingan (cover crop), atau avatar pixel kalau kamera mati.
+- Take photo together mengirim `{shutter:1}`, jadi hitung mundur 3-2-1 (bunyi beep, kilat, bunyi rana) jalan di kedua sisi bersamaan dan masing-masing mencetak dari sisinya sendiri. Layout banyak slot memotret per pose (`shots`), lalu digabung. Quick snap hanya lokal. Hasil cetak PNG muncul di Latest print dengan tombol Download PNG. Galeri menyusul.
+- `#selfv` dan `#pcam` hanya sumber gambar, disembunyikan di `.srcvid` (1 px, tidak `display:none` supaya tetap jalan).
+- Urutan kiri-kanan dari `persons()`. Pemegang ruang di kiri, dibalik kalau `booth.swapped`. Indeks masker `cuts` mengikuti orang (0 sendiri, 1 pasangan), bukan posisi, supaya tukar frame tidak menukar masker.
 - Latar disinkronkan lewat `{bg}`, berisi id preset (`BGS`) atau foto unggahan yang dikecilkan ke JPEG data URL di bawah 200 KB. Nilai dari pasangan divalidasi (`validBg`, hanya preset atau `data:image/...;base64`) sebelum dipasang di CSS. Pilihan terakhir disimpan di localStorage `dbg`. Saat tersambung, latar pemegang ruang yang dipakai.
-- Mode Same scene (default nyala, centang di panel Background, localStorage `dscene`) memotong orang dari ruangannya lalu menaruh keduanya berdampingan di satu kanvas `#scene` (permintaan pemilik, "keduanya di satu frame"). Pakai MediaPipe ImageSegmenter (`@mediapipe/tasks-vision@1.5.0` dari jsDelivr, model `selfie_segmenter` float16 dari storage Google), dimuat hanya saat tab Duet Studio pertama dibuka, sekitar 3,9 MB pertama kali lalu tersimpan di cache browser. Delegate GPU, jatuh ke CPU kalau gagal. Kalau gagal dimuat, kembali ke dua kotak.
+- Mode Same scene (default nyala, centang di bagian Background, localStorage `dscene`) memotong orang dari ruangannya lalu menaruh keduanya berdampingan di satu slot foto (permintaan pemilik, "keduanya di satu frame"). Pakai MediaPipe ImageSegmenter (`@mediapipe/tasks-vision@1.5.0` dari jsDelivr, model `selfie_segmenter` float16 dari storage Google), dimuat hanya saat tab Duet Studio pertama dibuka, sekitar 3,9 MB pertama kali lalu tersimpan di cache browser. Delegate GPU, jatuh ke CPU kalau gagal. Kalau gagal dimuat, kembali ke dua kotak.
 - Tiap perangkat memotong kedua video sendiri-sendiri, jadi tidak ada data tambahan lewat jaringan dan gambar kamera tidak dikirim ke mana pun untuk diproses.
 - Pemotongan jalan di Web Worker (module worker dari Blob berisi `segWorkerMain`, `forVisionTasks(..., true)` dan `OffscreenCanvas` untuk GPU). Versi pertama memotong di thread utama dan membuat Duet lag parah (dilaporkan pemilik, diukur thread utama sibuk 96%, video pasangan turun dari 24 ke 18 fps). Setelah pindah ke worker, thread utama 0% terblokir dan video tetap 24 fps walau CPU diperlambat 4×. Jangan pindahkan segmentasi kembali ke thread utama.
 - Tiap tick hanya satu orang yang dipotong, bergantian (`segTurn`), dan hanya satu permintaan berjalan (`segBusy`). Thread utama mengirim `createImageBitmap` video yang dikecilkan ke lebar 256 px, worker mengembalikan masker alpha dan batas tubuh. Masker bisa tertinggal sekitar 100 ms dari gambar, tidak terlihat mengganggu.
@@ -164,7 +171,19 @@ Isi `data` di signal
 - Mode gelap tetap ada (permintaan pemilik sebelumnya), tombol `.theme` di header memasang `data-theme` di `<html>` (localStorage `theme`). Bawaannya gelap karena beranda desain terbaru hitam. Mode terang membuat header dan beranda jadi sodium. Tidak mengikuti `prefers-color-scheme`.
 - Tombol (Pixel animation) di footer memasang kelas `motion-on` di `<html>` (localStorage `motion`, bawaan mati kalau `prefers-reduced-motion`). Yang diatur: animasi panggung demo dan kelip bintang di beranda, sapuan tombol, jejak kursor pixel (hanya mouse, tidak saat layar penuh).
 - Script kecil di `<head>` memasang `data-theme` dan `motion-on` sebelum halaman digambar supaya tidak berkedip.
-- Fitur desain yang menyusul bertahap (disepakati pemilik, satu langkah per commit): obrolan, reaksi, video lokal, link YouTube, Pixel Cinema, kamera virtual di Nobar; Duet Studio (photobooth sinkron); Galeri; modal undangan. Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
+- Fitur desain yang menyusul bertahap (disepakati pemilik, satu langkah per commit): Galeri; modal undangan. Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
+
+### Nobar
+
+- Tata letak mengikuti `NobarView.tsx` di `kino (1).zip`. Kolom kiri layar, bar sumber (Share screen, Local video, YouTube link, Pixel Cinema), form link YouTube, lalu bar kamera/mic. Kolom kanan dua kotak kamera, reaksi cepat, dan obrolan berdua. Di layar penuh kedua kolom jadi `display:contents` supaya layar, kotak kamera, dan bar tetap berposisi terhadap `.stage`.
+- Yang tampil di layar ditentukan `renderStage` lewat `stageMode`, urutannya berbagi layar (punya sendiri atau pasangan), video lokal, YouTube, lalu Pixel Cinema sebagai layar kosong.
+- Video lokal diputar di `#filev` lalu `captureStream()`-nya dikirim lewat transceiver layar seperti berbagi layar (`fileShare`), jadi pasangan tidak perlu punya filenya dan suaranya ikut. Tombolnya disembunyikan kalau browser tidak punya `captureStream` (Safari).
+- YouTube diputar di iframe `/embed/ID?enablejsapi=1` di kedua sisi, dikendalikan lewat `postMessage` tanpa memuat script iframe API (pesan `listening`, lalu `infoDelivery`/`onStateChange` dari YouTube, perintah `playVideo`/`pauseVideo`/`seekTo`). Ganti main/jeda dan loncatan waktu lebih dari 3 detik dikirim sebagai `{watch}`. Setelah menerapkan state pasangan, event sendiri diabaikan 1,5 detik (`ytQuiet`) supaya tidak saling memantul. Pemegang ruang mengirim `{watch}` saat DataChannel terbuka, jadi yang baru masuk ikut menonton.
+- Iframe YouTube wajib `referrerpolicy="strict-origin-when-cross-origin"`. Tanpa itu `Referrer-Policy: no-referrer` dari `_headers` membuat YouTube menolak dengan Error 153.
+- Pilihan sumber dari tombol dikirim dengan `pick:true`, dan yang sedang berbagi layar berhenti supaya tontonan baru terlihat. Nilai `{watch}` dari pasangan divalidasi (id YouTube 11 karakter, nomor film, waktu angka).
+- Pixel Cinema (`REELS`, `drawCinema`) diporting dari `virtualStudioCamera.ts`, digambar 10 fps hanya saat tab Nobar tampil dan mode cinema. Nomor film dan jeda disinkronkan, waktunya jalan sendiri di tiap sisi.
+- Obrolan dan reaksi hanya terkirim saat sudah tersambung (P2P), tidak disimpan di server. Teks dipasang lewat `textContent`, maksimal 240 karakter, paling banyak 200 pesan di daftar.
+- Kotak kamera yang mati menampilkan avatar pixel (kamera virtual di desain), digambar `drawAvas` yang sama dengan Duet Time.
 
 ## Keputusan yang sengaja diambil
 

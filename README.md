@@ -3,7 +3,7 @@
 Ruang berdua buat nonton bareng dan video call dari kota yang beda. Buka web-nya, isi nama dan kode ruang, kirim kodenya ke pasangan. Tanpa akun, tanpa instal.
 
 Isinya tiga tab di satu ruang
-- **Nobar** salah satu dari kalian membagikan layar (misalnya tab vidio.com), yang lain menonton, sambil kamera dan mic nyala
+- **Nobar** nonton bareng dari layar yang dibagikan (misalnya tab vidio.com), video lokal, atau link YouTube, sambil kamera, mic, reaksi, dan obrolan
 - **Duet Time** video call layar penuh ala FaceTime, dengan kamera kecil (PiP), Split 50/50, reaksi, dan Live Photo
 - **Duet Studio** kalian berdua dalam satu bingkai, dengan latar pilihan dan mode Same scene
 
@@ -38,8 +38,14 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 
 - Siapa pun dari kalian berdua bisa menekan Share screen. Kalau pasangan mulai berbagi saat kamu masih berbagi, punyamu berhenti sendiri, jadi layar yang tampil selalu satu.
 - Berbagi layar dari HP belum didukung kebanyakan browser mobile. Dari HP tetap bisa menonton.
+- Noise cancel (nyala dari awal) menyaring suara latar dari mic, seperti kipas, kendaraan, atau ketikan, pakai RNNoise yang jalan di perangkat sendiri.
 - Kamera dan mic tidak nyala sendiri di Nobar. Nyalakan lewat tombol Camera dan Mic. Pakai earphone supaya suara film tidak ikut masuk ke mic.
 - Suara tab diambil mentah dari sumbernya, jadi volume laptop yang kecil tidak memengaruhi yang didengar pasangan. Di Chrome/Edge, pilih tab videonya lalu centang "Bagikan audio tab".
+- Local video memutar file video dari laptopmu dan mengirimnya ke pasangan seperti berbagi layar, lengkap dengan suaranya. Pasangan tidak perlu punya filenya. Belum bisa di Safari.
+- YouTube link membuka video yang sama di kedua sisi. Main, jeda, dan loncat waktu ikut di pasangan.
+- Kalau belum ada yang diputar, layar menampilkan Pixel Cinema, film pixel pendek yang bisa diganti dan dijeda bareng.
+- Reaksi cepat (♥ ★ HAHA MISS YOU) melayang di layar pasangan, dan obrolan berdua ada di samping layar. Keduanya langsung antar perangkat dan tidak disimpan.
+- Kamera yang mati diganti avatar pixel.
 - Full screen membuat video mengisi layar. Bar tombol hilang sendiri setelah 3 detik dan muncul lagi saat video diketuk. Kotak kamera bisa digeser ke mana saja, posisinya diingat.
 
 ## Kualitas dan grafik lag
@@ -66,9 +72,14 @@ Video call seperti FaceTime. Pasangan tampil penuh dan kamera sendiri di kotak k
 
 ## Duet Studio
 
-Kamera kalian tampil berdampingan dalam satu bingkai. Latarnya bisa dipilih dari beberapa warna atau foto sendiri lewat tombol Background, dan pasangan melihat latar yang sama.
+Photobooth berdua. Pratinjaunya langsung berupa cetakan foto, dengan kalian berdua dalam satu bingkai.
 
-Mode Same scene (nyala dari awal, bisa dimatikan di panel Background) memotong kalian berdua dari ruangan masing-masing lalu menaruhnya berdampingan di atas latar yang sama, seperti berada di satu tempat. Pemotongannya jalan di perangkat sendiri pakai MediaPipe, modelnya diunduh sekali (sekitar 4 MB) saat Duet Studio pertama dibuka, lalu tersimpan. Kalau HP terasa berat, matikan mode ini supaya kembali ke dua kotak kamera.
+- Pilih layout (1 Frame Studio, 4-Pose Strip, Polaroid Duet, Grid 2×2), warna bingkai, filter (Natural, Mono Film, Pixel 8-Bit, Soft Pink), dan teks foto. Pasangan melihat pilihan yang sama.
+- Take photo together memulai hitung mundur 3-2-1 di kedua layar bersamaan. Layout 4 pose memotret 4 kali. Quick snap langsung memotret tanpa hitung mundur.
+- Hasilnya muncul di Latest print dan bisa diunduh sebagai PNG. Galeri menyusul.
+- Latarnya bisa dipilih dari beberapa warna atau foto sendiri, dan pasangan melihat latar yang sama.
+
+Mode Same scene (nyala dari awal, bisa dimatikan di bagian Background) memotong kalian berdua dari ruangan masing-masing lalu menaruhnya berdampingan di atas latar yang sama, seperti berada di satu tempat. Pemotongannya jalan di perangkat sendiri pakai MediaPipe, modelnya diunduh sekali (sekitar 4 MB) saat Duet Studio pertama dibuka, lalu tersimpan. Kalau HP terasa berat, matikan mode ini supaya kembali ke dua kotak kamera.
 
 ## TURN server (penting untuk produksi)
 
@@ -154,7 +165,7 @@ Kalau di konsol browser muncul `WebSocket connection to 'wss://…/ws' failed` d
 ## Batasan dan langkah berikutnya
 
 - **Berbagi layar dari HP** belum didukung kebanyakan browser mobile. Menonton dari HP tetap bisa.
-- Desain Kino masih punya fitur yang menyusul bertahap, yaitu obrolan dan reaksi di Nobar, video lokal, link YouTube, photobooth di Duet Studio, dan Galeri.
+- Desain Kino masih punya fitur yang menyusul bertahap, yaitu Galeri dan modal undangan.
 
 ## Soal WebGL/WASM
 

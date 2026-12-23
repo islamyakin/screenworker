@@ -24,6 +24,16 @@ const stub = () => {
     return s;
   };
 };
+const drawn = (pg, sel) => pg.$eval(sel, (c) => c.width > 0 && c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 255);
+const mkVideo = async () => {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+  const g = c.getContext('2d'); let i = 0;
+  const tm = setInterval(() => { g.fillStyle = `hsl(${(i++ * 9) % 360},70%,45%)`; g.fillRect(0, 0, 640, 360); }, 33);
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm' }), parts = [];
+  rec.ondataavailable = (e) => parts.push(e.data);
+  rec.start(); await new Promise((r) => setTimeout(r, 3000)); rec.stop(); await new Promise((r) => (rec.onstop = r)); clearInterval(tm);
+  await shareFile(new File(parts, 'film.webm', { type: 'video/webm' }));
+};
 const sendBps = (pg) => pg.evaluate(() => tr(T_SCR).sender.getParameters().encodings[0].maxBitrate);
 const inHeight = (pg) => pg.$eval('#screenv', (v) => v.videoHeight);
 const screenAudioBytes = (pg) => pg.evaluate(async () => {
@@ -100,7 +110,39 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   await b.evaluate(() => startShare());
   ok(await waitFor(async () => (await a.evaluate(() => !screen)) && await a.$eval('#screenv', (v) => v.videoWidth > 0) && (await text(a, '#sstate')) === 'Nadia is sharing', 15000) >= 0, 'B berbagi, berbagi A berhenti otomatis dan A melihat layar B');
   await b.click('#shareBtn');
-  ok(await waitFor(async () => !(await a.$eval('#smsg', (e) => e.hidden)) && (await text(a, '#sstate')) === 'Nothing on screen', 8000) >= 0, 'B berhenti, layar kembali kosong');
+  ok(await waitFor(async () => (await text(a, '#sstate')) === 'Pixel Cinema' && await a.$eval('#cinema', (e) => !e.hidden) && await drawn(a, '#cinema'), 8000) >= 0, 'B berhenti, layar kembali ke Pixel Cinema');
+  ok(await waitFor(() => drawn(a, '#nMe .ava').then(async (x) => x && await drawn(b, '#nYou .ava')), 5000) >= 0, 'kamera A mati, kotaknya menampilkan avatar pixel di kedua sisi');
+
+  await a.$eval('#nbar .media[data-k=audio]', (e) => e.click());
+  ok(await waitFor(() => a.evaluate(() => !!ncChain && micOut !== myMic && tr(T_MIC).sender.track === micOut), 15000) >= 0, 'noise cancel: mic A lewat RNNoise sebelum dikirim');
+  await a.$eval('#nbar .nc', (e) => e.click());
+  ok(await waitFor(() => a.evaluate(() => !ncChain && tr(T_MIC).sender.track === myMic && localStorage.getItem('nc') === '0'), 5000) >= 0, 'noise cancel bisa dimatikan, mic asli yang dikirim');
+  await a.$eval('#nbar .nc', (e) => e.click());
+  await a.$eval('#nbar .media[data-k=audio]', (e) => e.click());
+  await a.type('#chatIn', 'Hi sayang, ready?');
+  await a.$eval('#chatForm', (f) => f.requestSubmit());
+  ok(await waitFor(async () => (await b.$$eval('#clist .cmsg', (e) => e.map((x) => x.querySelector('b').textContent + ':' + x.querySelector('p').textContent))).join() === 'Raka:Hi sayang, ready?', 5000) >= 0 && (await text(b, '#chatN')) === '1 message' && (await a.$eval('#chatIn', (e) => e.value)) === '', 'obrolan A sampai ke B lewat DataChannel');
+  await b.$eval('.rxgrid [data-react=HAHA]', (e) => e.click());
+  ok(await waitFor(() => a.$$eval('#nfx .rx.them', (e) => e.some((x) => x.textContent === 'HAHA')), 3000) >= 0, 'reaksi B melayang di layar A');
+  await a.$eval('#reelBtn', (e) => e.click());
+  await sleep(300);
+  await b.$eval('#reelPlay', (e) => e.click());
+  ok(await waitFor(async () => JSON.stringify(await a.evaluate(() => [watch.reel, watch.playing])) === '[1,false]' && JSON.stringify(await b.evaluate(() => [watch.reel, watch.playing])) === '[1,false]', 3000) >= 0, 'ganti film Pixel Cinema dan jeda ikut di kedua sisi');
+
+  await a.$eval('#ytBtn', (e) => e.click());
+  await a.type('#ytUrl', 'bukan link');
+  await a.$eval('#ytForm', (f) => f.requestSubmit());
+  ok(await a.$eval('#ytErr', (e) => !e.hidden) && await a.$eval('#ytf', (e) => e.hidden), 'link YouTube salah ditolak');
+  await a.$eval('#ytUrl', (e) => { e.value = 'https://youtu.be/aqz-KE-bpKQ?t=30'; });
+  await a.$eval('#ytForm', (f) => f.requestSubmit());
+  ok(await waitFor(async () => (await b.$eval('#ytf', (e) => !e.hidden && e.dataset.id)) === 'aqz-KE-bpKQ' && (await text(b, '#sstate')) === 'YouTube together', 5000) >= 0, 'link YouTube dari A terbuka juga di B');
+
+  await a.evaluate(mkVideo);
+  ok(await waitFor(async () => (await text(b, '#sstate')) === 'Raka is sharing' && await b.$eval('#screenv', (v) => v.videoWidth === 640) && await b.$eval('#ytf', (e) => e.hidden), 15000) >= 0, 'video lokal A dikirim ke B seperti berbagi layar');
+  ok((await text(a, '#sstate')) === "You're playing a local video" && await a.$eval('#filev', (v) => !v.hidden && !v.paused), 'A memutar video lokalnya sendiri dengan kontrol');
+  await a.click('#shareBtn');
+  ok(await waitFor(async () => (await text(b, '#sstate')) === 'YouTube together' && (await a.evaluate(() => !fileShare && !$('filev').getAttribute('src'))), 8000) >= 0, 'video lokal berhenti, kembali ke YouTube');
+  await a.$eval('#reelBtn', (e) => e.click());
 
   await c.goto(URL + '?r=' + code);
   ok(c.url() === URL + '?d=' + code, 'link lama ?r= diarahkan ke ruang yang sama: ' + c.url());

@@ -22,7 +22,6 @@ const stub = () => {
     return c.captureStream(30);
   };
 };
-const bgOf = (pg) => pg.$eval('#dframe', e => e.style.background);
 
 (async () => {
   const bs = await Promise.all([launch(), launch(), launch()]);
@@ -66,32 +65,45 @@ const bgOf = (pg) => pg.$eval('#dframe', e => e.style.background);
   await a.$eval('#toStudio', e => e.click());
   await b.goto(URL + '?d=' + code + '#studio');
   ok(a.url().endsWith('#studio') && await a.$eval('#time', e => e.hidden) && (await together(b)) >= 0, 'To Duet Studio pindah tab tanpa memutus panggilan');
-  ok(await a.$eval('#meBox', e => e.style.order) === '0' && await b.$eval('#meBox', e => e.style.order) === '1', 'Studio: kamera pembuat ruang di kiri pada kedua layar');
+  ok(await a.evaluate(() => persons().order[0].k) === 0 && await b.evaluate(() => persons().order[0].k) === 1, 'Studio: kamera pembuat ruang di kiri pada kedua layar');
 
-  const sc = await waitFor(() => a.evaluate(() => typeof sceneFrames === 'number' && sceneFrames > 20 && document.getElementById('dframe').classList.contains('scene')), 40000);
-  ok(sc >= 0, `satu adegan: model pemotong orang termuat dan menggambar (${sc} ms, ${await a.evaluate(() => sceneFrames)} frame)`);
-  ok(await a.$eval('#selfv', v => getComputedStyle(v).visibility === 'hidden'), 'satu adegan: kotak kamera disembunyikan, orang digambar di kanvas');
-  await a.$eval('#bgBtn', e => e.click());
+  const sc = await waitFor(() => a.evaluate(() => sceneFrames > 20 && sceneLive()), 40000);
+  ok(sc >= 0, `satu adegan: model pemotong orang termuat dan cetakan langsung digambar (${sc} ms, ${await a.evaluate(() => sceneFrames)} frame)`);
+  ok(await a.$eval('#booth', c => c.width === 1200 && c.height === 780 && c.getContext('2d').getImageData(600, 400, 1, 1).data[3] === 255), 'cetakan 1 Frame Studio 1200×780 tergambar');
   await a.$eval('#sceneOn', e => e.click());
-  ok(!(await a.$eval('#dframe', e => e.classList.contains('scene'))) && await a.$eval('#selfv', v => getComputedStyle(v).visibility === 'visible'), 'satu adegan bisa dimatikan, kembali ke dua kotak');
+  ok(!(await a.evaluate(() => sceneLive())), 'satu adegan bisa dimatikan, kembali ke dua kamera berdampingan');
   await a.$eval('#sceneOn', e => e.click());
   await a.$eval('#swatches [data-bg="ocean"]', e => e.click());
-  ok(await waitFor(async () => (await bgOf(b)) === (await bgOf(a)) && (await bgOf(a)).includes('gradient'), 5000) >= 0, 'latar pilihan A ikut tampil di B: ' + await bgOf(b));
-
+  ok(await waitFor(async () => (await b.evaluate(() => bg)) === 'ocean', 5000) >= 0, 'latar pilihan A ikut di B');
   await b.evaluate(async () => {
     const cv = document.createElement('canvas'); cv.width = 2000; cv.height = 1200;
     const g = cv.getContext('2d'); g.fillStyle = '#c0392b'; g.fillRect(0, 0, 2000, 1200);
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
     await uploadBg(new File([blob], 'bg.png', { type: 'image/png' }));
   });
-  ok(await waitFor(async () => (await bgOf(a)).includes('data:image/jpeg'), 5000) >= 0, 'foto latar dari B dikecilkan lalu tampil di A');
+  ok(await waitFor(async () => (await a.evaluate(() => bg)).startsWith('data:image/jpeg'), 5000) >= 0, 'foto latar dari B dikecilkan lalu dipakai di A');
+
+  await a.$eval('#optFrame [data-v=ink]', e => e.click());
+  await a.$eval('#optFilter [data-v=mono]', e => e.click());
+  await a.$eval('#optLayout [data-v=grid]', e => e.click());
+  await a.type('#caption', 'Malam minggu');
+  ok(await waitFor(async () => JSON.stringify(await b.evaluate(() => booth)) === JSON.stringify({ layout: 'grid', frame: 'ink', filter: 'mono', caption: 'Malam minggu', swapped: false }), 5000) >= 0 && (await b.$eval('#shootBtn', e => e.textContent)) === 'Start 4-pose timer (3-2-1)', 'layout, bingkai, filter, dan teks foto A ikut di B');
+  await b.$eval('#swapBtn', e => e.click());
+  ok(await waitFor(() => a.evaluate(() => booth.swapped && persons().order[0].k === 1), 5000) >= 0, 'tukar frame dari B ikut di A');
+  await a.$eval('#optLayout [data-v=side]', e => e.click());
+  await sleep(300);
+  await a.$eval('#shootBtn', e => e.click());
+  ok(await waitFor(() => b.evaluate(() => shooting && !$('count').hidden), 2000) >= 0, 'hitung mundur 3-2-1 jalan bersamaan di B');
+  ok(await waitFor(async () => (await a.$eval('#printImg', e => e.naturalWidth)) === 1200 && (await b.$eval('#printImg', e => e.naturalWidth)) === 1200, 8000) >= 0, 'keduanya mendapat cetakan foto berdua');
+  await b.$eval('#snapBtn', e => e.click());
+  ok(await waitFor(() => b.$eval('#printDl', e => !e.hidden && e.href.startsWith('data:image/png') && e.download.endsWith('.png')), 3000) >= 0, 'Quick snap langsung mencetak dan bisa diunduh');
 
   await b.$eval('#dbar .media[data-k=audio]', e => e.click()); await sleep(1500);
-  ok((await a.$eval('#youLabel', e => e.textContent)) === 'Partner · mic off', 'mic B dimatikan terlihat di A');
+  ok((await a.$eval('.tile.you .who', e => e.textContent)) === 'Partner · mic off', 'mic B dimatikan terlihat di A');
   await b.$eval('#dbar .media[data-k=video]', e => e.click()); await sleep(1500);
-  ok(await a.$eval('#youBox', e => e.classList.contains('off')), 'kamera B dimatikan terlihat di A');
+  ok(!(await a.evaluate(() => persons().ps[1].on)), 'kamera B dimatikan terlihat di A');
   await b.$eval('#dbar .media[data-k=video]', e => e.click()); await sleep(2500);
-  ok(!(await a.$eval('#youBox', e => e.classList.contains('off'))) && await a.$eval('#pcam', v => v.videoWidth > 0), 'kamera B dinyalakan lagi');
+  ok(await a.evaluate(() => persons().ps[1].on) && await a.$eval('#pcam', v => v.videoWidth > 0), 'kamera B dinyalakan lagi');
 
   await c.goto(link);
   ok(await waitFor(async () => (await state(c)) === 'This room already has two people.', 10000) >= 0, 'orang ketiga ditolak: ' + await state(c));
@@ -102,7 +114,7 @@ const bgOf = (pg) => pg.$eval('#dframe', e => e.style.background);
   await a.goto(link);
   const r1 = await together(a), r2 = await together(b);
   ok(r1 >= 0 && r2 >= 0, `A kembali lewat link yang sama dan tersambung lagi (${r1} ms, ${r2} ms)`);
-  ok(await b.$eval('#meBox', e => e.style.order) === '0', 'B sekarang memegang ruang');
+  ok(await b.evaluate(() => role === 'host' && persons().order[0].k === (booth.swapped ? 1 : 0)), 'B sekarang memegang ruang');
 
   await b.reload();
   ok((await together(a)) >= 0 && (await together(b)) >= 0, 'refresh tetap tersambung lagi');
