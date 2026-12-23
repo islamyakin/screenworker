@@ -153,6 +153,25 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   ok(!(await a.$eval('#home', (e) => e.hidden)) && (await text(b, '#rstate')) === 'Together', 'A ke beranda, ruang tetap tersambung');
   await a.click('#roomBtn');
   ok(!(await a.$eval('#nobar', (e) => e.hidden)), 'tombol Room membawa A kembali ke ruang');
+  await a.click('#roomBtn');
+  ok(await a.$eval('#invite', (e) => e.open) && (await text(a, '#ivCode')) === code.toUpperCase() && (await text(a, '#ivState')) === 'Together · 2/2 people', 'di dalam ruang tombol Room membuka undangan: ' + await text(a, '#ivState'));
+  await a.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; });
+  await a.click('#ivCopyLink');
+  ok(await waitFor(async () => (await text(a, '#ivCopyLink')) === 'Link copied' && await a.evaluate(() => window.copied) === URL + '?d=' + code, 2000) >= 0, 'undangan bisa menyalin link');
+  await a.click('#ivCopyCode');
+  ok(await waitFor(async () => (await text(a, '#ivCopyCode')) === 'Copied' && await a.evaluate(() => window.copied) === code, 2000) >= 0, 'undangan bisa menyalin kode');
+  await a.click('#ivX');
+  await a.click('#inviteBtn');
+  ok(await a.$eval('#ivName', (e) => e.value) === 'Raka' && await a.$eval('#ivNew', (e) => e.value) === code, 'tombol Invite membuka undangan berisi nama dan kode');
+  await a.$eval('#ivName', (e) => { e.value = 'Rakai'; });
+  await a.click('#ivForm .pri');
+  ok(await waitFor(async () => (await text(b, '#rtitle')) === 'Nobar · Nadia & Rakai', 5000) >= 0 && !(await a.$eval('#invite', (e) => e.open)) && (await text(a, '#rstate')) === 'Together', 'ganti nama lewat undangan langsung terlihat di B tanpa memutus');
+  await a.click('#inviteBtn');
+  await a.$eval('#ivNew', (e) => { e.value = 'x'; });
+  await a.click('#ivForm .pri');
+  ok(await a.$eval('#invite', (e) => e.open) && !(await a.$eval('#ivErr', (e) => e.hidden)), 'kode ruang salah di undangan ditolak');
+  await a.keyboard.press('Escape');
+  ok(!(await a.$eval('#invite', (e) => e.open)), 'Escape menutup undangan');
 
   await a.click('#nbar .leave');
   ok(a.url() === URL && await waitFor(async () => (await text(b, '#rstate')).startsWith('Waiting for your partner'), 10000) >= 0, 'A keluar, B menunggu');

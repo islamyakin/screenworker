@@ -317,14 +317,16 @@ for (const a of document.querySelectorAll('[data-go]')) {
 }
 addEventListener('popstate', route);
 $('roomBtn').onclick = () => {
-  if (roomCode) return PAGES.includes(view) ? go('nobar') : copyLink($('roomBtn').firstChild, 'Room ' + roomCode.toUpperCase());
+  if (roomCode) return PAGES.includes(view) ? go('nobar') : openInvite();
   go('home');
   $('code').focus();
 };
-async function copyLink(el, label) {
-  try { await navigator.clipboard.writeText(location.origin + '/?d=' + roomCode); } catch {}
-  el.textContent = 'Link copied';
-  setTimeout(() => { el.textContent = label; }, 1500);
+async function copyText(el, text, done) {
+  el.dataset.label ||= el.textContent;
+  try { await navigator.clipboard.writeText(text); } catch { prompt('Copy this', text); return; }
+  el.textContent = done;
+  clearTimeout(el.timer);
+  el.timer = setTimeout(() => { el.textContent = el.dataset.label; }, 1500);
 }
 
 let photoDb = null;

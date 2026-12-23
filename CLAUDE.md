@@ -50,7 +50,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Satu halaman untuk semuanya. `common.js` dan `room.js` adalah script biasa (bukan module) yang berbagi scope global, `common.js` memanggil `enterRoom`, `leaveRoom`, `onRoomView`, dan `roomCode` dari `room.js`. Navigasi pertama jalan di `DOMContentLoaded` supaya kedua script sudah dimuat.
 - URL `/` beranda, `/?d=kode#nobar`, `#time`, atau `#studio` di dalam ruang, `/?d=kode#home` beranda tapi tetap di ruang. `/#gallery` atau `/?d=kode#gallery` Galeri, bisa tanpa ruang (`PAGES`, halaman yang bukan tab ruang). Pindah tab, ke beranda, dan tombol back browser tidak memutus sambungan (`history.pushState` + `popstate`, fungsi `go` dan `route`). Ruang baru diputus hanya kalau kodenya berubah atau tombol Leave.
 - Link lama `/?r=kode` (dari versi berbagi ke banyak penonton) diarahkan ke `/?d=kode` dengan `replaceState`.
-- Tombol header menunjukkan "Room KODE". Di beranda tombol itu kembali ke ruang, di dalam ruang tombol itu menyalin link.
+- Tombol header menunjukkan "Room KODE". Di beranda dan Galeri tombol itu kembali ke ruang, di dalam ruang tombol itu (sama seperti tombol Invite) membuka modal undangan.
 - Workers tidak lagi memakai `run_worker_first`. Static Assets menyajikan `index.html` untuk `/` apa pun query-nya, header keamanan datang dari `_headers`, dan `worker.js` hanya mengurus `/ws`, `/config`, `/healthz`.
 
 ## Arsitektur
@@ -63,7 +63,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Semua suara pasangan (mic + audio layar) diputar satu elemen `<audio id="sound">`. Semua elemen video `muted`, jadi pindah tab tidak memengaruhi suara dan hanya satu tempat yang perlu tombol Turn on sound (hanya muncul kalau `play()` ditolak dengan `NotAllowedError`).
 - Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. HP data seluler terbukti macet di "Connecting…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
-- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 128 KB mentah, 39 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
+- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 132 KB mentah, 40 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
 
 ### Siapa memegang ruang
 
@@ -163,6 +163,13 @@ Isi `data` di signal
 - Gambar ditampilkan lewat `URL.createObjectURL`, dilepas (`dropUrls`) tiap kali Galeri atau dinding foto digambar ulang. Tampilan penuh pakai `<dialog>` bawaan (Escape dan klik di luar menutup). Hapus foto minta konfirmasi lewat `confirm`.
 - Dinding foto di beranda menampilkan 4 foto terbaru, miring ±1° seperti di desain tapi tanpa bayangan.
 
+### Undangan
+
+- Mengikuti `InviteModal.tsx` (`kino (1).zip`), memakai `<dialog id="invite">` bawaan. Dibuka tombol Invite di kepala ruang atau tombol Room di header saat di dalam ruang. Kodenya di `room.js` (`openInvite`, `paintInvite`).
+- Isinya kode ruang, status sambungan dan jumlah orang (`isLive(pc)` 2 orang, selain itu 1, digambar ulang lewat `setState` selama terbuka), Copy code, Copy link, lalu form nama dan kode ruang.
+- Save & join menyimpan nama (dikirim ke pasangan lewat `me`, tanpa memutus) dan kalau kodenya beda pindah ke ruang itu di tab yang sama (`go(view, code)`). Nama boleh kosong seperti di form beranda, beda dengan desain yang mewajibkannya.
+- `copyText` menampilkan `prompt` berisi teksnya kalau `navigator.clipboard` menolak, supaya tetap bisa disalin manual. Chrome headless selalu menolak clipboard, jadi tes mengganti `writeText`.
+
 ### PWA
 
 - Bisa di-install di desktop, tablet, dan HP. Manifest `display: standalone` tanpa `orientation`. Ikon dibuat dari `src/icon.svg` lalu dirender ke PNG 192/512, maskable 512, dan apple-touch-icon 180. Kalau ikon diubah, render ulang PNG-nya.
@@ -179,7 +186,7 @@ Isi `data` di signal
 - Mode gelap tetap ada (permintaan pemilik sebelumnya), tombol `.theme` di header memasang `data-theme` di `<html>` (localStorage `theme`). Bawaannya gelap karena beranda desain terbaru hitam. Mode terang membuat header dan beranda jadi sodium. Tidak mengikuti `prefers-color-scheme`.
 - Tombol (Pixel animation) di footer memasang kelas `motion-on` di `<html>` (localStorage `motion`, bawaan mati kalau `prefers-reduced-motion`). Yang diatur: animasi panggung demo dan kelip bintang di beranda, sapuan tombol, jejak kursor pixel (hanya mouse, tidak saat layar penuh).
 - Script kecil di `<head>` memasang `data-theme` dan `motion-on` sebelum halaman digambar supaya tidak berkedip.
-- Fitur desain yang menyusul bertahap (disepakati pemilik, satu langkah per commit): modal undangan. Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
+- Semua fitur desain sudah dipasang bertahap, satu langkah per commit (disepakati pemilik). Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
 
 ### Nobar
 

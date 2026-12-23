@@ -98,6 +98,7 @@ function hostKey() {
 function setState(text, dot) {
   $('rstate').textContent = text;
   $('rdot').className = 'dot ' + dot;
+  if ($('invite').open) paintInvite();
 }
 function setWaiting(text) {
   waitText = text;
@@ -991,6 +992,7 @@ function enterRoom(code) {
 }
 function leaveRoom() {
   if (role === 'host') send({ t: 'end' });
+  $('invite').close();
   active = false;
   closeWs(); closePc();
   if (screen) { screen.getTracks().forEach((t) => t.stop()); screen = null; }
@@ -1104,7 +1106,36 @@ paintBooth();
 $('bgUp').onclick = () => $('bgFile').click();
 $('sceneOn').onchange = () => setScene($('sceneOn').checked);
 $('bgFile').onchange = () => { const f = $('bgFile').files[0]; $('bgFile').value = ''; if (f) uploadBg(f); };
-$('rcopy').onclick = () => copyLink($('rcopy'), 'Copy link');
+function paintInvite() {
+  $('ivCode').textContent = roomCode.toUpperCase();
+  $('ivState').textContent = `${$('rstate').textContent.replace(/\.$/, '')} · ${isLive(pc) ? 2 : 1}/2 people`;
+}
+function openInvite() {
+  paintInvite();
+  $('ivName').value = myName();
+  $('ivNew').value = roomCode;
+  $('ivErr').hidden = true;
+  $('invite').showModal();
+}
+$('inviteBtn').onclick = openInvite;
+$('ivX').onclick = $('ivCancel').onclick = () => $('invite').close();
+$('invite').onclick = (e) => { if (e.target === $('invite')) $('invite').close(); };
+$('ivCopyCode').onclick = () => copyText($('ivCopyCode'), roomCode, 'Copied');
+$('ivCopyLink').onclick = () => copyText($('ivCopyLink'), location.origin + '/?d=' + roomCode, 'Link copied');
+$('ivRnd').onclick = () => { $('ivNew').value = newRoomId(); $('ivErr').hidden = true; };
+$('ivForm').onsubmit = (e) => {
+  e.preventDefault();
+  const code = parseCode($('ivNew').value), name = $('ivName').value.trim().slice(0, 28);
+  if (!ROOM_RE.test(code)) { $('ivErr').textContent = 'The room code should be 4 to 40 letters, numbers or dashes.'; $('ivErr').hidden = false; return; }
+  $('invite').close();
+  if (name !== myName()) {
+    store.set('name', name);
+    $('name').value = name;
+    showSelf(); paintTitle();
+    toPartner({ me: mine() });
+  }
+  if (code !== roomCode) go(view, code);
+};
 for (const b of document.querySelectorAll('.unmute')) b.onclick = playSound;
 for (const b of document.querySelectorAll('.leave')) b.onclick = () => { leaveRoom(); go('home', null); };
 for (const b of document.querySelectorAll('.fs')) {

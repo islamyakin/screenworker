@@ -9,6 +9,8 @@ Isinya tiga tab di satu ruang
 
 Semua foto dari Duet Studio dan Live Photo masuk ke **Galeri**, tersimpan di perangkat sendiri.
 
+Di dalam ruang, tombol Invite (atau tombol Room di header) membuka undangan. Di situ ada kode ruang, tombol salin kode dan salin link, ganti nama panggilan, dan pindah ke kode ruang lain.
+
 Pindah tab, ke beranda, lalu balik lagi tidak memutus sambungan. Tampilannya mengikuti desain Kino (gaya pixel RASTER/27, pink sodium dan hitam).
 
 ## Cara jalanin
@@ -173,7 +175,6 @@ Kalau di konsol browser muncul `WebSocket connection to 'wss://…/ws' failed` d
 ## Batasan dan langkah berikutnya
 
 - **Berbagi layar dari HP** belum didukung kebanyakan browser mobile. Menonton dari HP tetap bisa.
-- Desain Kino masih punya fitur yang menyusul bertahap, yaitu modal undangan.
 
 ## Soal WebGL/WASM
 
