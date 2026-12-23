@@ -43,7 +43,7 @@ const isLive = (p) => !!p && p.connectionState === 'connected';
 const isActivePair = (r) => r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded';
 const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 const myName = () => store.get('name', '').trim().slice(0, 28);
-const blankPartner = () => ({ cam: false, mic: false, share: false, q: null, name: '' });
+const blankPartner = () => ({ cam: false, mic: false, share: false, q: null, auto: true, name: '' });
 
 let roomCode = null, room = null, role = null, active = false;
 let ws = null, wsRetry = 0, msgQ = Promise.resolve();
@@ -112,7 +112,7 @@ function setWaiting(text) {
 const waitPartner = () => setWaiting('Waiting for your partner.\nSend them the link or the room code.');
 
 const tr = (i) => (pc ? pc.getTransceivers()[i] : undefined);
-const mine = () => ({ cam: !!myCam, mic: !!myMic, share: !!screen, q: recvTier(), name: myName() });
+const mine = () => ({ cam: !!myCam, mic: !!myMic, share: !!screen, q: recvTier(), auto: vq === 'auto', name: myName() });
 const recvTier = () => (vq === 'auto' ? TIERS[autoTier] : vq);
 const sendTier = () => TIERS[Math.min(TIERS.indexOf(quality), TIERS.includes(partner.q) ? TIERS.indexOf(partner.q) : TIERS.length - 1)];
 
@@ -230,7 +230,7 @@ async function applyParams(p = pc) {
     e.priority = e.networkPriority = i === T_CAM && sharing ? 'very-low' : 'high';
     if (i === T_SCR) {
       Object.assign(e, { maxBitrate: pr.bitrate, maxFramerate: pr.fps, scaleResolutionDownBy: Math.max(1, (s.track.getSettings().height || (fileShare && $('filev').videoHeight) || 1080) / pr.maxH) });
-      prm.degradationPreference = 'maintain-framerate';
+      prm.degradationPreference = partner.auto ? 'maintain-framerate' : 'maintain-resolution';
     } else if (i === T_CAM) Object.assign(e, sharing ? { maxBitrate: CAM_SHARE_BPS, maxFramerate: 15, scaleResolutionDownBy: 2 } : { maxBitrate: CAM_BPS, maxFramerate: 24, scaleResolutionDownBy: 1 });
     else e.maxBitrate = i === T_MIC ? MIC_BPS : SCREEN_AUDIO_BPS;
     try { await s.setParameters(prm); }
@@ -348,7 +348,7 @@ function showSelf() {
 }
 function partnerState(me) {
   const was = partner.share;
-  partner = { cam: !!me.cam, mic: !!me.mic, share: !!me.share, q: TIERS.includes(me.q) ? me.q : null, name: typeof me.name === 'string' ? me.name.trim().slice(0, 28) : '' };
+  partner = { cam: !!me.cam, mic: !!me.mic, share: !!me.share, q: TIERS.includes(me.q) ? me.q : null, auto: me.auto !== false, name: typeof me.name === 'string' ? me.name.trim().slice(0, 28) : '' };
   if (partner.share !== was) { hist = []; prevIn = null; partnerHs = null; stallN = 0; }
   if (partner.share && screen) stopShare();
   applyParams();
@@ -470,7 +470,7 @@ async function senderStats(st) {
   if (!hist.length) $('stat').textContent = `${TIER_LABEL[sendTier()]} ▾ · sending ${Math.round((enc && enc.framesPerSecond) || 0)} fps`;
 }
 function showSenderStats(rx) {
-  const asked = partner.q && partner.q !== quality && TIERS.indexOf(partner.q) < TIERS.indexOf(quality) ? `, your partner's network asks for ${TIER_LABEL[partner.q]}` : '';
+  const asked = partner.q && partner.q !== quality && TIERS.indexOf(partner.q) < TIERS.indexOf(quality) ? `, ${partner.auto ? "your partner's network asks for" : 'your partner chose'} ${TIER_LABEL[partner.q]}` : '';
   $('stat').textContent = `${TIER_LABEL[sendTier()]} ▾ · partner gets ${fmtKbps(rx.kbps)} · ${rx.h}p · ${rx.fps} fps`;
   $('stat').style.color = lagColor(rx.st);
   $('vnow').textContent = `Sending ${TIER_LABEL[sendTier()]} (your max is ${TIER_LABEL[quality]}${asked})`;
@@ -548,7 +548,7 @@ async function receiverStats(st) {
   const tier = hs ? TIERS[Math.min(TIERS.indexOf(recvTier()), TIERS.indexOf(hs.q))] : recvTier();
   $('stat').textContent = `${TIER_LABEL[tier]} ▾ · ${fmtKbps(x.kbps)} · ${x.h}p · ${x.fps} fps${codec ? ' · ' + codec : ''}`;
   $('stat').style.color = lagColor(x.st);
-  $('vnow').textContent = `Receiving ${TIER_LABEL[tier]} · ${(cur && cur.frameWidth) || 0}×${x.h} · ${x.fps} fps` + (vq === 'auto' ? ' · adapting to your network' : '');
+  $('vnow').textContent = `Receiving ${TIER_LABEL[tier]} · ${(cur && cur.frameWidth) || 0}×${x.h} · ${x.fps} fps` + (vq === 'auto' ? ' · adapting to your network' : ' · fixed, resolution is kept');
   $('vwhy').textContent = x.why;
   $('vwhy').style.color = lagColor(x.st);
   $('vnum').textContent = `${fmtKbps(x.kbps)} · loss ${x.loss.toFixed(1)}% · jitter ${x.jit} ms · RTT ${x.rtt} ms · decode ${x.dec.toFixed(1)} ms` + (hs ? ` · encode ${Math.round(hs.enc)} ms` : '');

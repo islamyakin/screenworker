@@ -34,6 +34,7 @@ const mkVideo = async () => {
   rec.start(); await new Promise((r) => setTimeout(r, 3000)); rec.stop(); await new Promise((r) => (rec.onstop = r)); clearInterval(tm);
   await shareFile(new File(parts, 'film.webm', { type: 'video/webm' }));
 };
+const degPref = (pg) => pg.evaluate(() => tr(T_SCR).sender.getParameters().degradationPreference);
 const sendBps = (pg) => pg.evaluate(() => tr(T_SCR).sender.getParameters().encodings[0].maxBitrate);
 const inHeight = (pg) => pg.$eval('#screenv', (v) => v.videoHeight);
 const camSend = (pg) => pg.evaluate(() => { const e = tr(T_CAM).sender.getParameters().encodings[0]; return [e.maxBitrate, e.maxFramerate, e.scaleResolutionDownBy, e.priority]; });
@@ -100,8 +101,10 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   await a.select('#q1', 'jernih');
   await b.select('#vq', 'hemat');
   ok(await waitFor(async () => (await sendBps(a)) === 500e3, 8000) >= 0, 'pilihan Saver dari B membatasi kiriman A walau A pilih Sharp');
+  ok(await waitFor(async () => (await degPref(a)) === 'maintain-resolution' && (await text(a, '#vnow')).includes('your partner chose Saver'), 6000) >= 0, 'B memilih kualitas tetap, A menjaga resolusi: ' + await degPref(a) + ' / ' + await text(a, '#vnow'));
   await b.select('#vq', 'auto');
   ok(await waitFor(async () => (await sendBps(a)) === 2.5e6, 8000) >= 0, 'B kembali Auto, A mengirim Sharp lagi');
+  ok(await waitFor(async () => (await degPref(a)) === 'maintain-framerate', 5000) >= 0, 'B Auto, A boleh menurunkan resolusi supaya lancar: ' + await degPref(a));
 
   await a.evaluate(() => { document.getElementById('nobar').classList.add('immersive'); showBar(); });
   await a.$eval('#screenv', (e) => e.click());

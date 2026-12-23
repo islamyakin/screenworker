@@ -65,7 +65,8 @@ Tombol kualitas di strip atas layar (misalnya "Normal ▾ · 1,2 Mbps · 720p ·
 
 - Yang berbagi memilih batas kirimnya, yang menonton memilih yang mau diterima. Yang dikirim adalah yang lebih rendah di antara keduanya.
 - Pilihan **Auto** (bawaan) mengikuti jaringan yang menonton. Turun satu tingkat kalau video tersendat 4 detik, naik lagi setelah 10 detik lancar kalau bandwidth-nya cukup (atau 30 detik).
-- Saat jaringan turun, resolusi yang dikorbankan, fps tetap lancar.
+- Kalau yang menonton memilih **Auto**, saat jaringan turun resolusi yang dikorbankan supaya fps tetap lancar.
+- Kalau yang menonton memilih kualitas tetap (Saver, Normal, Sharp, atau Smooth), kualitasnya tidak diturunkan dan resolusinya dijaga. Kalau jaringannya memang tidak kuat, yang turun fps, karena bandwidth yang tidak ada tidak bisa dipaksa.
 - Selama ada yang berbagi layar atau video lokal, kamera kalian berdua turun ke 240p 15 fps (maks 150 kbps) supaya bandwidth dipakai untuk layar. Setelah berhenti berbagi, kamera kembali normal.
 - Codec AV1 dulu, lalu VP9, H264, VP8. Tiap HP memilih codec yang bisa di-decode hardware-nya, jadi HP tanpa decoder AV1 otomatis dapat VP9/H264 dan tidak tersendat.
 - Kalau video macet (gambar diam), halaman memulihkannya sendiri dalam beberapa detik, termasuk pindah ke codec lain kalau decoder HP-nya bermasalah.
