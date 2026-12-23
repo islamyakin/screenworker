@@ -883,17 +883,22 @@ function quickSnap() {
   shutter(); flashIn('sfx');
   finishPrint(null);
 }
+const coupleName = () => `${myName() || 'You'} & ${partner.name || 'Partner'}`;
 function finishPrint(frozen) {
-  const c = document.createElement('canvas'), now = new Date();
+  const c = document.createElement('canvas'), now = new Date(), cap = booth.caption.trim() || 'Kino Duet Studio', kind = booth.layout, couple = coupleName();
   renderPrint(c, frozen);
-  const url = c.toDataURL('image/png');
-  $('printImg').src = url;
-  $('printImg').alt = `Duet Studio print: ${booth.caption.trim() || 'Kino Duet Studio'}`;
-  $('printImg').hidden = $('printDl').hidden = false;
-  $('printEmpty').hidden = true;
-  $('printDl').href = url;
-  $('printDl').download = `kino-duet-${booth.layout}-${now.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-  $('printWhen').textContent = now.toTimeString().slice(0, 5);
+  c.toBlob(async (b) => {
+    URL.revokeObjectURL($('printDl').href);
+    const url = URL.createObjectURL(b);
+    $('printImg').src = url;
+    $('printImg').alt = 'Duet Studio print: ' + cap;
+    $('printImg').hidden = $('printDl').hidden = false;
+    $('printEmpty').hidden = true;
+    $('printDl').href = url;
+    $('printDl').download = `kino-duet-${kind}-${now.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+    $('printWhen').textContent = now.toTimeString().slice(0, 5);
+    $('printSaved').hidden = !(await savePhoto(b, kind, cap, couple));
+  }, 'image/png');
 }
 
 const ROOTS = {
@@ -957,7 +962,7 @@ function onViewTap(e) {
 }
 
 function onRoomView(v) {
-  if (!roomCode || v === 'home') return;
+  if (!roomCode || !ROOTS[v]) return;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   R = ROOTS[v];
   for (const id of Object.keys(ROOTS)) $(id).hidden = v !== id;
@@ -1233,17 +1238,19 @@ function livePhoto() {
   g.beginPath(); g.moveTo(40 + half, top); g.lineTo(40 + half, top + sh); g.stroke();
   g.fillStyle = '#F3ACF0'; g.textBaseline = 'top';
   g.font = '600 24px "Inter Tight",sans-serif';
-  g.fillText('Duet Time · ' + fmtDur(callStart ? Date.now() - callStart : 0), 40, top + sh + 24);
+  const cap = 'Duet Time · ' + fmtDur(callStart ? Date.now() - callStart : 0), couple = coupleName();
+  g.fillText(cap, 40, top + sh + 24);
   g.font = '500 15px "JetBrains Mono",monospace';
-  g.fillText(`${myName() || 'You'} & ${partner.name || 'Partner'}`.toUpperCase(), 40, top + sh + 60);
-  c.toBlob((b) => {
+  g.fillText(couple.toUpperCase(), 40, top + sh + 60);
+  c.toBlob(async (b) => {
+    if (await savePhoto(b, 'live', cap, couple)) return toast('Live Photo saved to Gallery');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b);
     a.download = `kino-live-photo-${now.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Live Photo saved to your downloads');
   }, 'image/png');
-  toast('Live Photo saved to your downloads');
 }
 
 for (const b of document.querySelectorAll('[data-react]')) b.onclick = () => sendReact(b.dataset.react);

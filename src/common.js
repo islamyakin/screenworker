@@ -272,11 +272,12 @@ document.querySelector('.theme').onclick = () => {
   paintTheme();
 };
 
-const VIEWS = ['home', 'nobar', 'time', 'studio'];
+const VIEWS = ['home', 'nobar', 'time', 'studio', 'gallery'];
+const PAGES = ['home', 'gallery'];
 const urlCode = () => { const q = new URLSearchParams(location.search); return (q.get('d') || q.get('r') || '').toLowerCase(); };
 function go(v, code = roomCode) {
-  if (v !== 'home' && !code) code = newRoomId();
-  const url = code ? `/?d=${code}#${v}` : '/';
+  if (!PAGES.includes(v) && !code) code = newRoomId();
+  const url = code ? `/?d=${code}#${v}` : v === 'gallery' ? '/#gallery' : '/';
   if (location.pathname + location.search + location.hash !== url) history.pushState(null, '', url);
   route();
 }
@@ -290,14 +291,16 @@ function route() {
     if (code) enterRoom(code);
   }
   let v = location.hash.slice(1);
-  if (!code || !VIEWS.includes(v)) v = code ? 'nobar' : 'home';
+  if (!VIEWS.includes(v) || (!code && !PAGES.includes(v))) v = code ? 'nobar' : 'home';
   showView(v);
 }
 function showView(v) {
   const changed = v !== view;
   view = v;
   $('home').hidden = v !== 'home';
-  $('room').hidden = v === 'home';
+  $('room').hidden = PAGES.includes(v);
+  $('gallery').hidden = v !== 'gallery';
+  if (v !== 'gallery' && $('lightbox').open) $('lightbox').close();
   for (const a of document.querySelectorAll('.nav a, #drawer a')) {
     if (a.dataset.go === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
@@ -305,7 +308,8 @@ function showView(v) {
   closeDrawer();
   paintTheme();
   onRoomView(v);
-  if (v === 'home') redrawDemo();
+  if (v === 'home') { redrawDemo(); paintWall(); }
+  if (v === 'gallery') paintGallery();
   if (changed) scrollTo(0, 0);
 }
 for (const a of document.querySelectorAll('[data-go]')) {
@@ -313,7 +317,7 @@ for (const a of document.querySelectorAll('[data-go]')) {
 }
 addEventListener('popstate', route);
 $('roomBtn').onclick = () => {
-  if (roomCode) return view === 'home' ? go('nobar') : copyLink($('roomBtn').firstChild, 'Room ' + roomCode.toUpperCase());
+  if (roomCode) return PAGES.includes(view) ? go('nobar') : copyLink($('roomBtn').firstChild, 'Room ' + roomCode.toUpperCase());
   go('home');
   $('code').focus();
 };
@@ -322,6 +326,94 @@ async function copyLink(el, label) {
   el.textContent = 'Link copied';
   setTimeout(() => { el.textContent = label; }, 1500);
 }
+
+let photoDb = null;
+const idbDone = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function photos(mode) {
+  if (!photoDb) {
+    const r = indexedDB.open('kino', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
+    photoDb = idbDone(r);
+  }
+  return (await photoDb).transaction('photos', mode).objectStore('photos');
+}
+async function savePhoto(blob, kind, caption, couple) {
+  try { await idbDone((await photos('readwrite')).add({ id: Date.now(), blob, kind, caption, couple })); } catch { return false; }
+  if (view === 'home') paintWall();
+  if (view === 'gallery') paintGallery();
+  return true;
+}
+const listPhotos = async () => (await idbDone((await photos('readonly')).getAll())).reverse();
+let urls = [], gFilter = 'all';
+function photoUrl(p) { const u = URL.createObjectURL(p.blob); urls.push(u); return u; }
+function dropUrls() { urls.forEach(URL.revokeObjectURL); urls = []; }
+const kindName = (k) => (k === 'live' ? 'Live Photo' : LAYOUTS[k]?.[0] || 'Photo');
+const photoMeta = (p) => `${p.couple} · ${kindName(p.kind)} · ${new Date(p.id).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+const photoFile = (p) => `kino-${p.kind}-${new Date(p.id).toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+const TRASH = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5"/></svg>';
+async function paintWall() {
+  const all = await listPhotos().catch(() => []);
+  if (view !== 'home') return;
+  dropUrls();
+  $('wallN').textContent = all.length ? `${all.length} photo${all.length > 1 ? 's' : ''} saved on this device.` : 'No photos yet. Take one in Duet Studio or press Live Photo in Duet Time.';
+  $('wall').replaceChildren(...all.slice(0, 4).map((p) => {
+    const b = document.createElement('button');
+    b.className = 'wpic';
+    b.innerHTML = '<span class="ph"><img alt=""></span><span class="wcap"><b></b><span></span></span>';
+    b.querySelector('img').src = photoUrl(p);
+    b.querySelector('img').alt = p.caption;
+    b.querySelector('b').textContent = p.caption;
+    b.querySelector('.wcap span').textContent = p.couple;
+    b.onclick = () => go('gallery');
+    return b;
+  }));
+}
+async function paintGallery() {
+  const all = await listPhotos().catch(() => []);
+  if (view !== 'gallery') return;
+  if (!$('gtabs').childElementCount) {
+    for (const k of ['all', ...Object.keys(LAYOUTS), 'live']) {
+      const b = document.createElement('button');
+      b.className = 'btn sm';
+      b.dataset.k = k;
+      b.textContent = k === 'all' ? 'All' : kindName(k);
+      b.onclick = () => { gFilter = k; paintGallery(); };
+      $('gtabs').append(b);
+    }
+  }
+  for (const b of $('gtabs').children) b.setAttribute('aria-pressed', b.dataset.k === gFilter);
+  const shown = gFilter === 'all' ? all : all.filter((p) => p.kind === gFilter);
+  $('gcount').textContent = `${shown.length} / ${all.length} photos`;
+  $('gempty').hidden = shown.length > 0;
+  $('gemptyT').textContent = all.length ? `No ${kindName(gFilter)} photos yet` : 'No photos yet';
+  dropUrls();
+  $('ggrid').replaceChildren(...shown.map(photoCard));
+}
+function photoCard(p) {
+  const a = document.createElement('article'), url = photoUrl(p);
+  a.className = 'gcard';
+  a.innerHTML = `<button class="gshot"><img alt=""></button><div class="gtext"><div><h2></h2><p class="note"></p></div><div class="row"><a class="pri" download><span>Download PNG</span></a><button class="btn sq" aria-label="Delete photo">${TRASH}</button></div></div>`;
+  a.querySelector('img').src = url;
+  a.querySelector('img').alt = p.caption;
+  a.querySelector('.gshot').ariaLabel = 'View full size: ' + p.caption;
+  a.querySelector('h2').textContent = p.caption;
+  a.querySelector('.note').textContent = photoMeta(p);
+  Object.assign(a.querySelector('a'), { href: url, download: photoFile(p) });
+  a.querySelector('.gshot').onclick = () => {
+    $('lbImg').src = url; $('lbImg').alt = p.caption;
+    $('lbCap').textContent = p.caption; $('lbMeta').textContent = photoMeta(p);
+    Object.assign($('lbDl'), { href: url, download: photoFile(p) });
+    $('lightbox').showModal();
+  };
+  a.querySelector('.btn.sq').onclick = async () => {
+    if (!confirm('Delete this photo from this device?')) return;
+    await idbDone((await photos('readwrite')).delete(p.id)).catch(() => {});
+    paintGallery();
+  };
+  return a;
+}
+$('lbX').onclick = () => $('lightbox').close();
+$('lightbox').onclick = (e) => { if (e.target === $('lightbox')) $('lightbox').close(); };
 
 function closeDrawer() { $('drawer').hidden = true; $('burger').setAttribute('aria-expanded', 'false'); }
 $('burger').onclick = () => { $('drawer').hidden = false; $('burger').setAttribute('aria-expanded', 'true'); };

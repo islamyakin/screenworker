@@ -28,6 +28,7 @@
       <a class="ul" href="#nobar" data-go="nobar">Nobar</a>
       <a class="ul" href="#time" data-go="time">Duet Time</a>
       <a class="ul" href="#studio" data-go="studio">Duet Studio</a>
+      <a class="ul" href="/#gallery" data-go="gallery">Gallery</a>
     </nav>
     <div class="acts">
       <button class="btn sq theme" aria-label="Switch to dark mode"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2zM8 2v12M8 4h4M8 6h6M8 8h6M8 10h6M8 12h4"/></svg></button>
@@ -44,6 +45,7 @@
     <a href="#nobar" data-go="nobar">Nobar</a>
     <a href="#time" data-go="time">Duet Time</a>
     <a href="#studio" data-go="studio">Duet Studio</a>
+    <a href="/#gallery" data-go="gallery">Gallery</a>
   </nav>
 </div>
 
@@ -120,6 +122,15 @@
     <div class="wrap">
       <div class="chead"><h2>Three rooms, one moment.</h2><span>Duet Time · Duet Studio · Nobar</span></div>
       <div id="cards"></div>
+    </div>
+  </div>
+  <div class="sec wall" data-surface="paper">
+    <div class="wrap">
+      <div class="chead">
+        <div><h2>Photo wall for two</h2><p class="note" id="wallN"></p></div>
+        <div class="row"><button class="btn" data-go="studio">New photo</button><button class="pri" data-go="gallery"><span>Open gallery</span><span aria-hidden="true">→</span></button></div>
+      </div>
+      <div class="wgrid" id="wall"></div>
     </div>
   </div>
 </section>
@@ -287,6 +298,7 @@
             <p class="pempty" id="printEmpty">Press <b>Take photo together</b> or <b>Quick snap</b> to print your duet photo.</p>
             <img id="printImg" alt="" hidden>
             <a class="pri" id="printDl" download hidden><span>Download PNG</span></a>
+            <p class="note" id="printSaved" hidden>Saved to the <a class="ul" href="/#gallery" data-go="gallery">Gallery</a> on this device.</p>
           </div>
         </aside>
       </div>
@@ -294,6 +306,27 @@
     </div>
   </div>
   <audio id="sound" autoplay></audio>
+</section>
+
+<section id="gallery" data-surface="sodium" hidden>
+  <div class="wrap gwrap">
+    <div class="chead"><h1>Gallery</h1><button class="pri" data-go="studio"><span>Open Duet Studio</span></button></div>
+    <div class="gbar"><div class="row" id="gtabs" role="group" aria-label="Filter photos by format"></div><span class="mono" id="gcount"></span></div>
+    <div class="gempty" id="gempty" hidden>
+      <h2 id="gemptyT">No photos yet</h2>
+      <p class="note">Go to Duet Studio and take a photo together in one frame, or press Live Photo in Duet Time.</p>
+      <button class="pri" data-go="studio"><span>Open Duet Studio</span></button>
+    </div>
+    <div class="ggrid" id="ggrid"></div>
+    <p class="note gnote">Photos are kept on this device only. They are not uploaded anywhere.</p>
+  </div>
+  <dialog id="lightbox" data-surface="paper" aria-labelledby="lbCap">
+    <div class="lhead">
+      <div><b id="lbCap"></b><p class="note" id="lbMeta"></p></div>
+      <div class="row"><a class="pri" id="lbDl" download><span>Download PNG</span></a><button class="btn sq" id="lbX" aria-label="Close"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg></button></div>
+    </div>
+    <div class="lbody"><img id="lbImg" alt=""></div>
+  </dialog>
 </section>
 </main>
 
@@ -305,6 +338,7 @@
       <a class="ul" href="#nobar" data-go="nobar">Nobar</a>
       <a class="ul" href="#time" data-go="time">Duet Time</a>
       <a class="ul" href="#studio" data-go="studio">Duet Studio</a>
+      <a class="ul" href="/#gallery" data-go="gallery">Gallery</a>
     </div>
   </div>
 </footer>

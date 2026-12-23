@@ -50,7 +50,7 @@ const stub = () => {
   await a.$eval('#mirrorBtn', e => e.click());
   ok(!(await a.$eval('#ft', e => e.classList.contains('mirror'))), 'cermin kamera sendiri bisa dimatikan');
   await a.$eval('#liveBtn', e => e.click());
-  ok((await a.$eval('#ttoast', e => !e.hidden && e.textContent)) === 'Live Photo saved to your downloads', 'Live Photo memotret dan memberi tahu');
+  ok(await waitFor(async () => (await a.$eval('#ttoast', e => !e.hidden && e.textContent)) === 'Live Photo saved to Gallery', 3000) >= 0, 'Live Photo tersimpan ke Galeri');
 
   await b.$eval('#tbar .share2', e => e.click());
   ok(await waitFor(async () => (await ft(a)).startsWith('screen') && await a.$eval('#tscreen', v => v.videoWidth === 1280), 10000) >= 0, 'B berbagi layar di Duet Time, A melihat layar dengan dua kamera di pojok');
@@ -96,7 +96,27 @@ const stub = () => {
   ok(await waitFor(() => b.evaluate(() => shooting && !$('count').hidden), 2000) >= 0, 'hitung mundur 3-2-1 jalan bersamaan di B');
   ok(await waitFor(async () => (await a.$eval('#printImg', e => e.naturalWidth)) === 1200 && (await b.$eval('#printImg', e => e.naturalWidth)) === 1200, 8000) >= 0, 'keduanya mendapat cetakan foto berdua');
   await b.$eval('#snapBtn', e => e.click());
-  ok(await waitFor(() => b.$eval('#printDl', e => !e.hidden && e.href.startsWith('data:image/png') && e.download.endsWith('.png')), 3000) >= 0, 'Quick snap langsung mencetak dan bisa diunduh');
+  ok(await waitFor(() => b.$eval('#printDl', e => !e.hidden && e.href.startsWith('blob:') && e.download.endsWith('.png')), 3000) >= 0, 'Quick snap langsung mencetak dan bisa diunduh');
+  ok(await waitFor(() => b.$eval('#printSaved', e => !e.hidden), 3000) >= 0, 'cetakan tersimpan ke Galeri');
+
+  b.on('dialog', d => d.accept());
+  await b.$eval('#printSaved a', e => e.click());
+  ok(await waitFor(async () => (await b.$eval('#gcount', e => e.textContent)) === '2 / 2 photos', 5000) >= 0 && await b.evaluate(() => location.hash === '#gallery' && !$('gallery').hidden && $('room').hidden), 'Galeri B berisi foto bareng dan Quick snap: ' + await b.$eval('#gcount', e => e.textContent));
+  ok((await state(b)) === 'Together', 'membuka Galeri tidak memutus ruang');
+  ok(await b.$eval('#ggrid .gcard', e => e.querySelector('img').naturalWidth === 1200 && e.querySelector('a').download.startsWith('kino-side-') && e.querySelector('.note').textContent.includes('1 Frame Studio')), 'kartu foto menampilkan gambar, format, dan tombol unduh');
+  await b.$eval('#gtabs [data-k=live]', e => e.click());
+  ok(await waitFor(async () => !(await b.$eval('#gempty', e => e.hidden)) && (await b.$eval('#gcount', e => e.textContent)) === '0 / 2 photos', 3000) >= 0, 'filter Live Photo di B kosong');
+  await b.$eval('#gtabs [data-k=all]', e => e.click());
+  await waitFor(() => b.$$eval('#ggrid .gcard', l => l.length === 2), 3000);
+  await b.$eval('#ggrid .gshot', e => e.click());
+  ok(await b.$eval('#lightbox', e => e.open) && await waitFor(() => b.$eval('#lbImg', e => e.naturalWidth === 1200), 3000) >= 0, 'foto bisa dibuka ukuran penuh');
+  await b.$eval('#lbX', e => e.click());
+  await b.$eval('#ggrid .gcard .btn.sq', e => e.click());
+  ok(await waitFor(async () => (await b.$eval('#gcount', e => e.textContent)) === '1 / 1 photos', 3000) >= 0 && !(await b.$eval('#lightbox', e => e.open)), 'foto bisa dihapus');
+  await b.evaluate(() => go('home'));
+  ok(await waitFor(() => b.$$eval('#wall .wpic', l => l.length === 1 && l[0].querySelector('img').naturalWidth > 0), 3000) >= 0 && (await b.$eval('#wallN', e => e.textContent)) === '1 photo saved on this device.', 'dinding foto di beranda menampilkan foto terbaru');
+  await b.evaluate(() => go('studio'));
+  ok(await a.evaluate(async () => (await listPhotos()).map(p => p.kind).join()) === 'side,live', 'Galeri A berisi foto bareng dan Live Photo');
 
   await b.$eval('#dbar .media[data-k=audio]', e => e.click()); await sleep(1500);
   ok((await a.$eval('.tile.you .who', e => e.textContent)) === 'Partner · mic off', 'mic B dimatikan terlihat di A');
@@ -105,6 +125,8 @@ const stub = () => {
   await b.$eval('#dbar .media[data-k=video]', e => e.click()); await sleep(2500);
   ok(await a.evaluate(() => persons().ps[1].on) && await a.$eval('#pcam', v => v.videoWidth > 0), 'kamera B dinyalakan lagi');
 
+  await c.goto(URL + '#gallery');
+  ok(await waitFor(() => c.evaluate(() => !$('gallery').hidden && !roomCode && !$('gempty').hidden && $('gcount').textContent === '0 / 0 photos'), 5000) >= 0, 'Galeri bisa dibuka tanpa ruang');
   await c.goto(link);
   ok(await waitFor(async () => (await state(c)) === 'This room already has two people.', 10000) >= 0, 'orang ketiga ditolak: ' + await state(c));
   ok((await state(a)) === 'Together' && (await state(b)) === 'Together', 'pasangan tetap tersambung');

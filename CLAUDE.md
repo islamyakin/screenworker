@@ -16,13 +16,13 @@ server.js            versi Node: HTTP (satu halaman hasil build, terkompresi) + 
 worker.js            versi Cloudflare Workers (signaling di satu Durable Object, halaman disajikan Static Assets)
 wrangler.toml        config Workers, name harus sama dengan worker di dashboard (sekarang screenworker)
 build.js             menggabung src/ jadi satu halaman minify (dist/index.html)
-src/index.html       markup semua tampilan (header, beranda, ruang dengan tab Nobar, Duet Time, dan Duet Studio, footer)
+src/index.html       markup semua tampilan (header, beranda, ruang dengan tab Nobar, Duet Time, dan Duet Studio, galeri, footer)
 src/style.css        tampilan
-src/common.js        kerangka halaman: util, huruf pixel, avatar pixel, panggung demo beranda, kartu, jejak kursor, tema, animasi, navigasi, form beranda, install
+src/common.js        kerangka halaman: util, huruf pixel, avatar pixel, panggung demo beranda, kartu, jejak kursor, tema, animasi, navigasi, form beranda, galeri dan dinding foto, install
 src/room.js          ruang berdua: signaling, koneksi WebRTC, mic/kamera, berbagi layar, kualitas + grafik lag, panggilan Duet Time, latar dan Same scene di Studio
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio, pwa = service worker + install + offline)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -48,7 +48,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 ## Halaman dan navigasi
 
 - Satu halaman untuk semuanya. `common.js` dan `room.js` adalah script biasa (bukan module) yang berbagi scope global, `common.js` memanggil `enterRoom`, `leaveRoom`, `onRoomView`, dan `roomCode` dari `room.js`. Navigasi pertama jalan di `DOMContentLoaded` supaya kedua script sudah dimuat.
-- URL `/` beranda, `/?d=kode#nobar`, `#time`, atau `#studio` di dalam ruang, `/?d=kode#home` beranda tapi tetap di ruang. Pindah tab, ke beranda, dan tombol back browser tidak memutus sambungan (`history.pushState` + `popstate`, fungsi `go` dan `route`). Ruang baru diputus hanya kalau kodenya berubah atau tombol Leave.
+- URL `/` beranda, `/?d=kode#nobar`, `#time`, atau `#studio` di dalam ruang, `/?d=kode#home` beranda tapi tetap di ruang. `/#gallery` atau `/?d=kode#gallery` Galeri, bisa tanpa ruang (`PAGES`, halaman yang bukan tab ruang). Pindah tab, ke beranda, dan tombol back browser tidak memutus sambungan (`history.pushState` + `popstate`, fungsi `go` dan `route`). Ruang baru diputus hanya kalau kodenya berubah atau tombol Leave.
 - Link lama `/?r=kode` (dari versi berbagi ke banyak penonton) diarahkan ke `/?d=kode` dengan `replaceState`.
 - Tombol header menunjukkan "Room KODE". Di beranda tombol itu kembali ke ruang, di dalam ruang tombol itu menyalin link.
 - Workers tidak lagi memakai `run_worker_first`. Static Assets menyajikan `index.html` untuk `/` apa pun query-nya, header keamanan datang dari `_headers`, dan `worker.js` hanya mengurus `/ws`, `/config`, `/healthz`.
@@ -63,7 +63,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Semua suara pasangan (mic + audio layar) diputar satu elemen `<audio id="sound">`. Semua elemen video `muted`, jadi pindah tab tidak memengaruhi suara dan hanya satu tempat yang perlu tombol Turn on sound (hanya muncul kalau `play()` ditolak dengan `NotAllowedError`).
 - Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. HP data seluler terbukti macet di "Connecting…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
-- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 119 KB mentah, 37 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
+- Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 128 KB mentah, 39 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
 
 ### Siapa memegang ruang
 
@@ -135,7 +135,7 @@ Isi `data` di signal
 - Kotak kecil PiP punya tombol pindah pojok (`data-corner` br, bl, tl, tr) dan tukar layar utama (`data-main`). Pojok hanya berlaku di mode `pip`, kalau tidak aturan pojok ikut menggeser kotak di mode lain.
 - Kamera yang mati diganti avatar pixel (`drawAvatar`, sprite `a`/`b` menurut peran) yang digambar ulang sekitar 9 fps, hanya selama ada kamera mati dan tab Duet Time tampil.
 - Reaksi (♥ ★ HAHA MISS YOU) lewat DataChannel `{react}`, divalidasi terhadap daftar `REACTS`. Punya sendiri pink, punya pasangan biru.
-- Live Photo menggambar kedua kamera berdampingan ke kanvas 1200×820 dengan header pixel DUET TIME, tanggal, durasi, dan nama, lalu diunduh sebagai PNG. Nanti disimpan ke Galeri setelah Galeri ada.
+- Live Photo menggambar kedua kamera berdampingan ke kanvas 1200×820 dengan header pixel DUET TIME, tanggal, durasi, dan nama, lalu disimpan ke Galeri. Kalau penyimpanan gagal, PNG-nya diunduh.
 - Timer panggilan (`callStart`) mulai saat koneksi hidup. Tombol To Duet Studio dan timer hanya tampil di tab ini.
 - Di layar penuh, kotak kecil dan pesan diangkat di atas bar lewat variabel `--bb` selama bar tampil.
 
@@ -144,7 +144,7 @@ Isi `data` di signal
 - Photobooth mengikuti `DuetStudioView.tsx` dan `photoboothLogic.ts` di `kino (1).zip`. Pratinjau adalah cetakannya sendiri, digambar `renderPrint` ke `#booth` 20 fps (`BOOTH_FPS`) selama tab Studio tampil. Header pixel KINO/DUET, tanggal, slot foto, teks foto, nama berdua, hati pixel.
 - Layout (`LAYOUTS`, ukuran slot dari `frameSpec`) 1 Frame Studio 1200×780, 4-Pose Strip 640×1480, Polaroid Duet 900×1020, Grid 2×2 1080×1080. Bingkai `FRAMES` (5 warna), filter `FILTERS` (Natural, Mono Film, Soft Pink lewat `ctx.filter`, Pixel 8-Bit lewat kanvas kecil tanpa smoothing), teks foto maks 44 karakter, dan Swap frame. Semua disimpan di localStorage `booth` dan disinkronkan lewat `{booth}` (divalidasi `validBooth`). Pemegang ruang mengirimnya saat DataChannel terbuka. Cermin hanya lokal.
 - Isi tiap slot digambar dulu ke `slotCv` lalu diberi filter. Kalau Same scene hidup, isinya latar (`paintBg`, preset `BGS` digambar ulang sebagai gradien kanvas, foto unggahan lewat `Image`) plus potongan orang (`drawCutouts`). Kalau tidak, dua kamera berdampingan (cover crop), atau avatar pixel kalau kamera mati.
-- Take photo together mengirim `{shutter:1}`, jadi hitung mundur 3-2-1 (bunyi beep, kilat, bunyi rana) jalan di kedua sisi bersamaan dan masing-masing mencetak dari sisinya sendiri. Layout banyak slot memotret per pose (`shots`), lalu digabung. Quick snap hanya lokal. Hasil cetak PNG muncul di Latest print dengan tombol Download PNG. Galeri menyusul.
+- Take photo together mengirim `{shutter:1}`, jadi hitung mundur 3-2-1 (bunyi beep, kilat, bunyi rana) jalan di kedua sisi bersamaan dan masing-masing mencetak dari sisinya sendiri. Layout banyak slot memotret per pose (`shots`), lalu digabung. Quick snap hanya lokal. Hasil cetak PNG muncul di Latest print dengan tombol Download PNG dan otomatis disimpan ke Galeri (`#printSaved` muncul kalau berhasil).
 - `#selfv` dan `#pcam` hanya sumber gambar, disembunyikan di `.srcvid` (1 px, tidak `display:none` supaya tetap jalan).
 - Urutan kiri-kanan dari `persons()`. Pemegang ruang di kiri, dibalik kalau `booth.swapped`. Indeks masker `cuts` mengikuti orang (0 sendiri, 1 pasangan), bukan posisi, supaya tukar frame tidak menukar masker.
 - Latar disinkronkan lewat `{bg}`, berisi id preset (`BGS`) atau foto unggahan yang dikecilkan ke JPEG data URL di bawah 200 KB. Nilai dari pasangan divalidasi (`validBg`, hanya preset atau `data:image/...;base64`) sebelum dipasang di CSS. Pilihan terakhir disimpan di localStorage `dbg`. Saat tersambung, latar pemegang ruang yang dipakai.
@@ -154,6 +154,14 @@ Isi `data` di signal
 - Tiap tick hanya satu orang yang dipotong, bergantian (`segTurn`), dan hanya satu permintaan berjalan (`segBusy`). Thread utama mengirim `createImageBitmap` video yang dikecilkan ke lebar 256 px, worker mengembalikan masker alpha dan batas tubuh. Masker bisa tertinggal sekitar 100 ms dari gambar, tidak terlihat mengganggu.
 - Masker confidence dihaluskan (smoothstep 0,3–0,7) jadi alpha, lalu dipotong ke batas tubuh (dihaluskan EMA) supaya orang bisa lebih besar dan berdekatan. Pemegang ruang di 30% lebar, pasangan di 70%, rata bawah, kamera sendiri dicerminkan. Kanvas digambar 24 fps paling cepat, lebar paling besar 960 px, dan berhenti menggambar saat tab lain yang tampil. Di HP tegak bingkainya jadi persegi.
 - Tes headless tidak bisa menilai hasil potongan karena kamera palsu tidak berisi orang, jadi tes hanya memastikan model termuat dan kanvas menggambar. Hasil potongan dicek manual pakai foto wajah sebagai kamera palsu.
+
+### Galeri
+
+- Mengikuti `GalleryView.tsx` dan dinding foto di `HomeView.tsx` (`kino (1).zip`). Kodenya di `common.js` karena bisa dibuka tanpa ruang. `room.js` cukup memanggil `savePhoto(blob, kind, caption, couple)`.
+- Disimpan di IndexedDB (database `kino`, store `photos`, key `id` = waktu simpan dalam ms) sebagai Blob PNG, bukan localStorage seperti di desain, karena satu cetakan bisa lebih dari 1 MB dan localStorage cuma sekitar 5 MB. `kind` adalah id layout (`side`, `strip`, `polaroid`, `grid`) atau `live`, namanya diambil dari `LAYOUTS`.
+- Foto tidak dikirim ke pasangan (desain mengirim `booth:photo`). Take photo together sudah membuat cetakan di kedua sisi, Quick snap dan Live Photo sengaja hanya milik sendiri.
+- Gambar ditampilkan lewat `URL.createObjectURL`, dilepas (`dropUrls`) tiap kali Galeri atau dinding foto digambar ulang. Tampilan penuh pakai `<dialog>` bawaan (Escape dan klik di luar menutup). Hapus foto minta konfirmasi lewat `confirm`.
+- Dinding foto di beranda menampilkan 4 foto terbaru, miring ±1° seperti di desain tapi tanpa bayangan.
 
 ### PWA
 
@@ -171,7 +179,7 @@ Isi `data` di signal
 - Mode gelap tetap ada (permintaan pemilik sebelumnya), tombol `.theme` di header memasang `data-theme` di `<html>` (localStorage `theme`). Bawaannya gelap karena beranda desain terbaru hitam. Mode terang membuat header dan beranda jadi sodium. Tidak mengikuti `prefers-color-scheme`.
 - Tombol (Pixel animation) di footer memasang kelas `motion-on` di `<html>` (localStorage `motion`, bawaan mati kalau `prefers-reduced-motion`). Yang diatur: animasi panggung demo dan kelip bintang di beranda, sapuan tombol, jejak kursor pixel (hanya mouse, tidak saat layar penuh).
 - Script kecil di `<head>` memasang `data-theme` dan `motion-on` sebelum halaman digambar supaya tidak berkedip.
-- Fitur desain yang menyusul bertahap (disepakati pemilik, satu langkah per commit): Galeri; modal undangan. Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
+- Fitur desain yang menyusul bertahap (disepakati pemilik, satu langkah per commit): modal undangan. Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
 
 ### Nobar
 

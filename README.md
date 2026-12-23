@@ -7,6 +7,8 @@ Isinya tiga tab di satu ruang
 - **Duet Time** video call layar penuh ala FaceTime, dengan kamera kecil (PiP), Split 50/50, reaksi, dan Live Photo
 - **Duet Studio** kalian berdua dalam satu bingkai, dengan latar pilihan dan mode Same scene
 
+Semua foto dari Duet Studio dan Live Photo masuk ke **Galeri**, tersimpan di perangkat sendiri.
+
 Pindah tab, ke beranda, lalu balik lagi tidak memutus sambungan. Tampilannya mengikuti desain Kino (gaya pixel RASTER/27, pink sodium dan hitam).
 
 ## Cara jalanin
@@ -68,7 +70,7 @@ Tombol kualitas di strip atas layar (misalnya "Normal ▾ · 1,2 Mbps · 720p ·
 
 ## Duet Time
 
-Video call seperti FaceTime. Pasangan tampil penuh dan kamera sendiri di kotak kecil yang bisa dipindah pojok atau ditukar. Ada tombol Split 50/50, Mirror, Reactions (reaksi melayang di layar pasangan juga), Live Photo (foto berdua diunduh sebagai PNG), dan Share screen. Kalau kamera mati, yang tampil avatar pixel. Kamera dan mic nyala sendiri saat pertama kali membuka tab ini.
+Video call seperti FaceTime. Pasangan tampil penuh dan kamera sendiri di kotak kecil yang bisa dipindah pojok atau ditukar. Ada tombol Split 50/50, Mirror, Reactions (reaksi melayang di layar pasangan juga), Live Photo (foto berdua langsung masuk Galeri), dan Share screen. Kalau kamera mati, yang tampil avatar pixel. Kamera dan mic nyala sendiri saat pertama kali membuka tab ini.
 
 ## Duet Studio
 
@@ -76,10 +78,16 @@ Photobooth berdua. Pratinjaunya langsung berupa cetakan foto, dengan kalian berd
 
 - Pilih layout (1 Frame Studio, 4-Pose Strip, Polaroid Duet, Grid 2×2), warna bingkai, filter (Natural, Mono Film, Pixel 8-Bit, Soft Pink), dan teks foto. Pasangan melihat pilihan yang sama.
 - Take photo together memulai hitung mundur 3-2-1 di kedua layar bersamaan. Layout 4 pose memotret 4 kali. Quick snap langsung memotret tanpa hitung mundur.
-- Hasilnya muncul di Latest print dan bisa diunduh sebagai PNG. Galeri menyusul.
+- Hasilnya muncul di Latest print, bisa diunduh sebagai PNG, dan otomatis masuk Galeri.
 - Latarnya bisa dipilih dari beberapa warna atau foto sendiri, dan pasangan melihat latar yang sama.
 
 Mode Same scene (nyala dari awal, bisa dimatikan di bagian Background) memotong kalian berdua dari ruangan masing-masing lalu menaruhnya berdampingan di atas latar yang sama, seperti berada di satu tempat. Pemotongannya jalan di perangkat sendiri pakai MediaPipe, modelnya diunduh sekali (sekitar 4 MB) saat Duet Studio pertama dibuka, lalu tersimpan. Kalau HP terasa berat, matikan mode ini supaya kembali ke dua kotak kamera.
+
+## Galeri
+
+Tempat semua foto dari Duet Studio dan Live Photo dari Duet Time. Bisa dibuka dari menu Gallery atau `/#gallery`, juga tanpa masuk ruang. Ada filter per format, tampilan ukuran penuh, tombol Download PNG, dan hapus. Empat foto terbaru juga tampil di dinding foto di beranda.
+
+Fotonya disimpan di browser (IndexedDB) di perangkat itu saja, tidak diunggah ke mana pun dan tidak ikut ke perangkat pasangan. Tiap orang mendapat cetakannya sendiri saat memotret bareng. Kalau data browser dihapus, Galeri ikut kosong, jadi unduh foto yang mau disimpan.
 
 ## TURN server (penting untuk produksi)
 
@@ -165,7 +173,7 @@ Kalau di konsol browser muncul `WebSocket connection to 'wss://…/ws' failed` d
 ## Batasan dan langkah berikutnya
 
 - **Berbagi layar dari HP** belum didukung kebanyakan browser mobile. Menonton dari HP tetap bisa.
-- Desain Kino masih punya fitur yang menyusul bertahap, yaitu Galeri dan modal undangan.
+- Desain Kino masih punya fitur yang menyusul bertahap, yaitu modal undangan.
 
 ## Soal WebGL/WASM
 
