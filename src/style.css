@@ -354,7 +354,7 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:poi
 @media (min-width:1024px){#studio .stage{grid-template-columns:minmax(0,7fr) minmax(300px,5fr)}}
 @media (max-width:480px){.opts.four{grid-template-columns:1fr 1fr}.shutter{grid-template-columns:1fr}}
 .rv.immersive .smain{display:contents}
-.rv.immersive .side,.rv.immersive .shutter{display:none}
+#studio.immersive .side,#studio.immersive .shutter{display:none}
 .rv.immersive .boothbox{position:absolute;inset:0;border:0;padding:0}
 .rv.immersive #booth{max-height:100%}
 

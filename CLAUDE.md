@@ -128,6 +128,7 @@ Isi `data` di signal
 
 - Tombol Full screen (`.fs`) memanggil `requestFullscreen` pada tab yang aktif (`#nobar`, `#time`, atau `#studio`). `fullscreenchange` menambah kelas `immersive`, yang membuat tab itu `position:fixed` hitam penuh dengan strip atas dan bar sebagai overlay.
 - Bar dan strip hilang sendiri setelah 3 detik (kelas `idle`, `pointer-events:none` supaya Leave tidak kepencet), muncul lagi saat video diketuk atau mouse bergerak. Tidak hilang selama ada pesan di layar atau panel terbuka.
+- Aturan layar penuh khusus Studio (menyembunyikan `.side`) harus memakai `#studio.immersive`, bukan `.rv.immersive`. Di Nobar `.side` berisi dua kotak kamera, dan dulu aturan itu membuat kamera hilang saat layar penuh (dilaporkan pemilik).
 - Kotak kamera Nobar hanya bisa digeser di mode ini, posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong. Chrome headless tidak menjalankan fullscreen API, jadi tes menyalakan kelas `immersive` langsung.
 
 ### Duet Time

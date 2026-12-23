@@ -107,6 +107,7 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   ok(await waitFor(async () => (await degPref(a)) === 'maintain-framerate', 5000) >= 0, 'B Auto, A boleh menurunkan resolusi supaya lancar: ' + await degPref(a));
 
   await a.evaluate(() => { document.getElementById('nobar').classList.add('immersive'); showBar(); });
+  ok(await a.$$eval('#ntiles .tile', (l) => l.length === 2 && l.every((t) => { const r = t.getBoundingClientRect(); return r.width > 50 && r.height > 50 && getComputedStyle(t).visibility === 'visible'; })) && await a.$eval('#ntiles .tile.you video', (v) => v.videoWidth > 0), 'layar penuh saat berbagi: dua kotak kamera tetap tampil');
   await a.$eval('#screenv', (e) => e.click());
   ok(await a.$eval('#nobar', (e) => e.classList.contains('idle')), 'layar penuh: ketuk video menyembunyikan bar');
   await a.$eval('#screenv', (e) => e.click());
