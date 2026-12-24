@@ -62,7 +62,7 @@ function sendText(res, status, text, type = 'text/plain') {
 }
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://x');
+  const pathname = req.url.split('?')[0];
   if (pathname === '/config') return sendText(res, 200, JSON.stringify({ iceServers: await iceServers(process.env) }), 'application/json');
   if (pathname === '/healthz') return sendText(res, 200, 'ok');
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, '');
@@ -83,6 +83,7 @@ wss.on('connection', (ws) => {
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (raw) => rooms.message(ws, raw.toString()));
   ws.on('close', () => rooms.close(ws));
+  ws.on('error', () => {});
 });
 
 const heartbeat = setInterval(() => {

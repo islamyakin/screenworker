@@ -410,3 +410,4 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:poi
 #ivForm{display:flex;flex-direction:column;gap:16px}
 #ivForm .err{margin:0}
 .ivacts{display:flex;justify-content:flex-end;gap:12px;padding-top:8px}
+dialog:not([open]){display:none}

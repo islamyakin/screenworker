@@ -36,7 +36,10 @@ const BOOTH_FPS = 20;
 const NS_CDN = 'https://cdn.jsdelivr.net/npm/@sapphi-red/web-noise-suppressor@0.4.2/dist';
 const NS_SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const finite = (o, keys) => keys.every((k) => Number.isFinite(o[k]));
+const validRx = (x) => !!x && has(LAG, x.st) && typeof x.why === 'string' && finite(x, ['kbps', 'fps', 'h', 'loss', 'jit', 'rtt', 'dec']);
+const validHs = (h) => !!h && TIERS.includes(h.q) && finite(h, ['efps', 'enc', 'bwe', 'tfps']);
 const validBg = (v) => typeof v === 'string' && (has(BGS, v) || (v.length < 250e3 && IMG_RE.test(v)));
 
 const fmtKbps = (k) => (k >= 1000 ? (k / 1000).toFixed(1) + ' Mbps' : Math.round(k) + ' kbps');
@@ -154,8 +157,8 @@ function bindDc(ch) {
   ch.onmessage = (e) => {
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
-    if (m.hs) partnerHs = { ...m.hs, at: Date.now() };
-    if (m.rx && screen) { pushHist(m.rx); showSenderStats(m.rx); }
+    if (validHs(m.hs)) partnerHs = { ...m.hs, at: Date.now() };
+    if (screen && validRx(m.rx)) { pushHist(m.rx); showSenderStats(m.rx); }
     if (typeof m.react === 'string' && REACTS.includes(m.react)) showReact(m.react, true);
     if (typeof m.chat === 'string' && m.chat.trim()) addChat(m.chat.trim().slice(0, 240), false);
     if (m.watch && typeof m.watch === 'object') takeWatch(m.watch);
@@ -996,7 +999,7 @@ function enterRoom(code) {
 }
 function leaveRoom() {
   if (role === 'host') send({ t: 'end' });
-  $('invite').close();
+  if ($('invite').open) $('invite').close();
   active = false;
   closeWs(); closePc();
   if (screen) { screen.getTracks().forEach((t) => t.stop()); screen = null; }
@@ -1044,15 +1047,17 @@ async function onRoomMsg(m) {
   }
   if (m.t !== 'signal') return;
   const d = m.data || {};
-  if (d.full) { active = false; closeWs(); return setWaiting('This room already has two people.'); }
-  if (d.bg && validBg(d.bg)) { applyBg(d.bg); store.set('dbg', d.bg); }
-  if (d.me) partnerState(d.me);
-  if (d.hello && role === 'host') {
+  if (role === 'host' && m.from !== peerId && !d.hello) return;
+  if (d.full && role === 'view') { active = false; closeWs(); return setWaiting('This room already has two people.'); }
+  if (d.hello) {
+    if (role !== 'host') return;
     if (peerKey && d.hello !== peerKey && isLive(pc)) return signal(m.from, { full: true });
     peerKey = d.hello;
     if (m.from === peerId && isLive(pc)) return;
     return call(m.from);
   }
+  if (d.bg && validBg(d.bg)) { applyBg(d.bg); store.set('dbg', d.bg); }
+  if (d.me) partnerState(d.me);
   if (d.again && role === 'host' && m.from === peerId) return call(m.from);
   if (d.sdp && d.sdp.type === 'offer' && role === 'view') return answer(d);
   if (d.sdp && d.sdp.type === 'answer' && role === 'host' && pc && m.from === peerId) {

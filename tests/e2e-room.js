@@ -51,6 +51,10 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   for (const p of [a, b, c]) { await p.evaluateOnNewDocument(stub); p.on('pageerror', (e) => ok(false, 'error di halaman: ' + e.message)); }
 
   await a.goto(URL);
+  await a.evaluate(() => new Promise((done) => { const s = new WebSocket(location.origin.replace('http', 'ws') + '/ws'); s.onopen = () => s.send('x'.repeat(300 * 1024)); s.onclose = done; }));
+  await fetch(URL + '/').catch(() => {});
+  await sleep(300);
+  ok((await fetch(URL + 'healthz').catch(() => ({}))).ok, 'server tetap hidup setelah pesan kebesaran dan path //');
   ok(await a.$eval('.top .wm svg path', (e) => e.getAttribute('d').length > 100), 'wordmark pixel KINO tergambar');
   ok(await a.$eval('#demoCv', (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) return true; return false; }), 'panggung demo menggambar avatar pixel');
   ok((await a.$$('#cards .mcard')).length === 3, 'kartu Duet Time, Duet Studio, dan Nobar tampil');
@@ -180,6 +184,21 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   ok(await a.$eval('#invite', (e) => e.open) && !(await a.$eval('#ivErr', (e) => e.hidden)), 'kode ruang salah di undangan ditolak');
   await a.keyboard.press('Escape');
   ok(!(await a.$eval('#invite', (e) => e.open)), 'Escape menutup undangan');
+
+  const bgA = await a.evaluate(() => bg);
+  await c.goto(URL);
+  await c.evaluate((room) => new Promise((done) => {
+    const s = new WebSocket(location.origin.replace('http', 'ws') + '/ws');
+    s.onopen = () => {
+      s.send(JSON.stringify({ t: 'join', room: 'd-' + room }));
+      for (const data of [{ me: { share: true, name: 'penyusup' } }, { bg: 'gold' }, { full: true }]) s.send(JSON.stringify({ t: 'signal', to: 'host', data }));
+      setTimeout(() => { s.close(); done(); }, 1000);
+    };
+  }), code);
+  ok(await a.evaluate((was) => role === 'host' && active && !!ws && partner.name === 'Nadia' && !partner.share && bg === was && bg !== 'gold', bgA) && (await text(a, '#rstate')) === 'Together', 'sinyal orang ketiga diabaikan pemegang ruang');
+  await b.evaluate(() => dcSend({ hs: { q: 'toString', efps: 1, enc: 1, bwe: 1, tfps: 30 } }));
+  await sleep(500);
+  ok(await a.evaluate(() => { const x = { st: 'ok', why: '', kbps: 1, fps: 1, h: 1, loss: 0, jit: 0, rtt: 0, dec: 0 }; return (!partnerHs || partnerHs.q !== 'toString') && validRx(x) && !validRx({ ...x, st: 'toString' }) && !validRx({ ...x, st: 'foo' }) && !validRx({ st: 'ok', kbps: 1 }); }), 'statistik rusak dari pasangan ditolak');
 
   await a.click('#nbar .leave');
   ok(a.url() === URL && await waitFor(async () => (await text(b, '#rstate')).startsWith('Waiting for your partner'), 10000) >= 0, 'A keluar, B menunggu');
