@@ -371,8 +371,6 @@ async function paintWall() {
   }));
 }
 async function paintGallery() {
-  const all = await listPhotos().catch(() => []);
-  if (view !== 'gallery') return;
   if (!$('gtabs').childElementCount) {
     for (const k of ['all', ...Object.keys(LAYOUTS), 'live']) {
       const b = document.createElement('button');
@@ -384,6 +382,8 @@ async function paintGallery() {
     }
   }
   for (const b of $('gtabs').children) b.setAttribute('aria-pressed', b.dataset.k === gFilter);
+  const all = await listPhotos().catch(() => []);
+  if (view !== 'gallery') return;
   const shown = gFilter === 'all' ? all : all.filter((p) => p.kind === gFilter);
   $('gcount').textContent = `${shown.length} / ${all.length} photos`;
   $('gempty').hidden = shown.length > 0;
@@ -462,5 +462,4 @@ $('iosInstall').hidden = !isIos || isStandalone;
 
 paintMotion();
 setDemo('time');
-addEventListener('DOMContentLoaded', route);
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

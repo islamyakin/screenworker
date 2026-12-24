@@ -15,8 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="expect" href="#ready" blocking="render">
 <link rel="stylesheet" href="style.css">
-<script>try{if(localStorage.theme)document.documentElement.dataset.theme=localStorage.theme;if(localStorage.motion!=='0'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion-on')}catch(e){}</script>
+<script>document.documentElement.classList.add('boot');addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('boot'));try{if(localStorage.theme)document.documentElement.dataset.theme=localStorage.theme;if(localStorage.motion!=='0'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion-on')}catch(e){}for(const f of ['400 1em "Inter Tight"','600 1em "Inter Tight"','500 1em "JetBrains Mono"'])document.fonts.load(f).catch(()=>{})</script>
 </head>
 <body>
 
@@ -161,8 +162,8 @@
             </header>
             <div class="vbox">
               <canvas id="cinema" width="960" height="540" aria-label="Pixel Cinema screen"></canvas>
-              <iframe id="ytf" title="YouTube player for both of you" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" hidden></iframe>
-              <video id="filev" playsinline controls hidden></video>
+              <iframe id="ytf" title="YouTube player for both of you" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" hidden></iframe>
+              <video id="filev" playsinline controls controlslist="nofullscreen" hidden></video>
               <video id="screenv" playsinline autoplay muted></video>
               <div class="fx" id="nfx" aria-live="polite"></div>
               <div class="msg" id="smsg" hidden></div>
@@ -363,5 +364,6 @@
 
 <script src="common.js"></script>
 <script src="room.js"></script>
+<span id="ready" hidden></span>
 </body>
 </html>

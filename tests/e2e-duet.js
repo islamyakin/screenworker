@@ -130,7 +130,13 @@ const stub = () => {
   await b.$eval('#dbar .media[data-k=video]', e => e.click()); await sleep(2500);
   ok(await a.evaluate(() => persons().ps[1].on) && await a.$eval('#pcam', v => v.videoWidth > 0), 'kamera B dinyalakan lagi');
 
+  await c.evaluateOnNewDocument(() => {
+    window.shift = 0;
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) window.shift += e.value; }).observe({ type: 'layout-shift', buffered: true });
+  });
   await c.goto(URL + '#gallery');
+  await sleep(1000);
+  ok(await c.evaluate(() => window.shift < 0.01 && scrollY === 0 && getComputedStyle($('gallery')).visibility === 'visible' && !document.documentElement.classList.contains('boot')), 'buka Galeri langsung tanpa kedip beranda');
   ok(await waitFor(() => c.evaluate(() => !$('gallery').hidden && !roomCode && !$('gempty').hidden && $('gcount').textContent === '0 / 0 photos'), 5000) >= 0, 'Galeri bisa dibuka tanpa ruang');
   await c.goto(link);
   ok(await waitFor(async () => (await state(c)) === 'This room already has two people.', 10000) >= 0, 'orang ketiga ditolak: ' + await state(c));

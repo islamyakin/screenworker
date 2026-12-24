@@ -168,7 +168,7 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:poi
 .rv{display:flex;flex-direction:column;gap:16px}
 .stage{display:grid;gap:16px 24px;align-items:start}
 .stage>*{min-width:0}
-@media (min-width:1024px){#nobar .stage{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}}
+@media (min-width:1024px){#nobar .stage{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);gap:16px;align-items:stretch}#room>.wrap{padding-top:16px}.rhead{padding-bottom:12px;margin-bottom:14px}#nobar .srcbar{padding:8px}#nobar .chat{flex:1 0 310px;height:auto;min-height:0}}
 .screen{position:relative;display:flex;flex-direction:column;border:2px solid var(--fg);background:#000}
 .cap{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 12px;border-bottom:1px solid var(--fg);background:var(--bg);color:var(--fg)}
 .cap .name{display:flex;align-items:center;gap:8px;flex:none;max-width:60%;font-size:13px;white-space:nowrap}
@@ -177,7 +177,7 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:poi
 #stat{min-width:0;padding:4px 0;font:500 12px/16px var(--mono);color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stat:hover{color:var(--fg)}
 .vbox{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
-.rv:not(.immersive) .vbox{max-height:max(280px,calc(100svh - 330px))}
+.rv:not(.immersive) .vbox{max-height:max(280px,calc(100svh - 344px))}
 #screenv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--sodium);font:500 12px/18px var(--mono);white-space:pre-line;pointer-events:none}
 #smsg{background:repeating-linear-gradient(0deg,transparent 0 7px,rgba(243,172,240,.07) 7px 8px),repeating-linear-gradient(90deg,transparent 0 7px,rgba(243,172,240,.07) 7px 8px)}
@@ -216,6 +216,7 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:poi
 .rv.immersive .tiles{position:absolute;z-index:1;display:flex;gap:8px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .rv.immersive .tile{width:min(22vw,150px)}
 .rv.immersive>.note{display:none}
+.rv.immersive.idle iframe{pointer-events:none}
 
 @media (max-width:1023px) and (orientation:portrait){
   .rv:not(.immersive) .info{position:static;width:auto;max-height:none;overflow:visible;border:0;border-top:1px solid var(--fg)}
@@ -411,3 +412,9 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:poi
 #ivForm .err{margin:0}
 .ivacts{display:flex;justify-content:flex-end;gap:12px;padding-top:8px}
 dialog:not([open]){display:none}
+.boot body,.boot body *{visibility:hidden!important;transition:none!important}
+.kick:empty{display:none}
+#nobar,#time,#studio,#gallery{scroll-margin-top:100vh}
+@media (min-width:1500px){body:has(#room:not([hidden])) .wrap{max-width:1800px}}
+.gwrap{min-height:calc(100vh - 64px)}
+.gbar:has(#gcount:empty)~.gnote{visibility:hidden}

@@ -129,6 +129,7 @@ Isi `data` di signal
 
 - Tombol Full screen (`.fs`) memanggil `requestFullscreen` pada tab yang aktif (`#nobar`, `#time`, atau `#studio`). `fullscreenchange` menambah kelas `immersive`, yang membuat tab itu `position:fixed` hitam penuh dengan strip atas dan bar sebagai overlay.
 - Bar dan strip hilang sendiri setelah 3 detik (kelas `idle`, `pointer-events:none` supaya Leave tidak kepencet), muncul lagi saat video diketuk atau mouse bergerak. Tidak hilang selama ada pesan di layar atau panel terbuka.
+- Iframe YouTube menelan gerakan mouse, jadi selama `idle` iframe diberi `pointer-events:none` supaya bar bisa muncul lagi. Tombol layar penuh milik YouTube (`fs=0`) dan video lokal (`controlslist=nofullscreen`) dimatikan, karena keduanya hanya memperbesar videonya dan bar Kino tidak ikut tampil.
 - Aturan layar penuh khusus Studio (menyembunyikan `.side`) harus memakai `#studio.immersive`, bukan `.rv.immersive`. Di Nobar `.side` berisi dua kotak kamera, dan dulu aturan itu membuat kamera hilang saat layar penuh (dilaporkan pemilik).
 - Kotak kamera Nobar hanya bisa digeser di mode ini, posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong. Chrome headless tidak menjalankan fullscreen API, jadi tes menyalakan kelas `immersive` langsung.
 
@@ -190,6 +191,9 @@ Isi `data` di signal
 - Mode gelap tetap ada (permintaan pemilik sebelumnya), tombol `.theme` di header memasang `data-theme` di `<html>` (localStorage `theme`). Bawaannya gelap karena beranda desain terbaru hitam. Mode terang membuat header dan beranda jadi sodium. Tidak mengikuti `prefers-color-scheme`.
 - Tombol (Pixel animation) di footer memasang kelas `motion-on` di `<html>` (localStorage `motion`, bawaan mati kalau `prefers-reduced-motion`). Yang diatur: animasi panggung demo dan kelip bintang di beranda, sapuan tombol, jejak kursor pixel (hanya mouse, tidak saat layar penuh).
 - Script kecil di `<head>` memasang `data-theme` dan `motion-on` sebelum halaman digambar supaya tidak berkedip.
+- Refresh tidak boleh berkedip (dilaporkan pemilik). `<link rel="expect" href="#ready" blocking="render">` menahan gambar pertama sampai `#ready` di akhir `body` terbaca, jadi browser tetap menampilkan halaman lama. `route()` dipanggil langsung di akhir `room.js`, bukan di `DOMContentLoaded`, supaya tab dan tema sudah benar di gambar pertama. Kelas `boot` menyembunyikan `body` untuk browser tanpa `rel=expect`. Kalau hanya memakai `boot`, Chrome menggambar satu bingkai kosong. `document.fonts.load` di `<head>` memuat font lebih awal.
+- Id tab sama dengan hash URL, jadi browser menggulir ke elemennya setelah halaman dimuat. `scroll-margin-top:100vh` membatalkan guliran itu.
+- Di layar 1500 px ke atas `.wrap` melebar sampai 1800 px selama ruang tampil. Di Nobar, obrolan memanjang supaya rata bawah dengan kolom layar.
 - Semua fitur desain sudah dipasang bertahap, satu langkah per commit (disepakati pemilik). Protokol ruang di kino.zip (tanpa TURN) sengaja tidak dipakai, semuanya dibangun di atas signaling Kino.
 
 ### Nobar

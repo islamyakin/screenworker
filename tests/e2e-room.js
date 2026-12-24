@@ -185,6 +185,14 @@ const screenAudioBytes = (pg) => pg.evaluate(async () => {
   await a.keyboard.press('Escape');
   ok(!(await a.$eval('#invite', (e) => e.open)), 'Escape menutup undangan');
 
+  ok(await a.evaluate(() => { const l = $('nbar').getBoundingClientRect(), r = document.querySelector('#nobar .chat').getBoundingClientRect(); return innerWidth < 1024 || Math.abs(l.bottom - r.bottom) < 2; }), 'kolom obrolan Nobar rata bawah dengan kolom layar');
+  ok(await a.evaluate(() => {
+    const n = $('nobar'), f = $('ytf'), was = f.hidden, pe = () => getComputedStyle(f).pointerEvents;
+    f.hidden = false; n.classList.add('immersive', 'idle');
+    const idle = pe(); n.classList.remove('idle'); const shown = pe();
+    n.classList.remove('immersive'); f.hidden = was;
+    return idle === 'none' && shown === 'auto';
+  }), 'layar penuh YouTube: gerakan mouse sampai ke halaman saat bar tersembunyi');
   const bgA = await a.evaluate(() => bg);
   await c.goto(URL);
   await c.evaluate((room) => new Promise((done) => {

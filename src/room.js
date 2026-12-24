@@ -368,7 +368,7 @@ function paintPartner() {
   paintTitle();
   paintTime();
 }
-const TITLES = { nobar: ['Nobar', '(Couple watch room)'], time: ['Duet Time', '(FaceTime for two)'], studio: ['Duet Studio', '(Two cameras, one frame)'] };
+const TITLES = { nobar: ['Nobar'], time: ['Duet Time', '(FaceTime for two)'], studio: ['Duet Studio', '(Two cameras, one frame)'] };
 function paintTitle() {
   if (!roomCode || !TITLES[view]) return;
   $('rkick').textContent = TITLES[view][1];
@@ -1367,7 +1367,7 @@ function ytLoad(id) {
   const f = $('ytf');
   if (f.dataset.id === id) return;
   f.dataset.id = id; ytReady = false; ytNow = { state: -1, t: 0 };
-  f.src = `${YT}/embed/${id}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+  f.src = `${YT}/embed/${id}?enablejsapi=1&fs=0&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
 }
 function ytUnload() {
   const f = $('ytf');
@@ -1514,3 +1514,6 @@ $('ytForm').onsubmit = (e) => {
 };
 $('reelBtn').onclick = () => { reelT = 0; setWatch({ ...watch, src: 'cinema', reel: stageMode === 'cinema' ? (watch.reel + 1) % REELS.length : watch.reel, playing: true, yt: null }); };
 $('reelPlay').onclick = () => setWatch({ ...watch, playing: !watch.playing });
+
+route();
+document.documentElement.classList.remove('boot');
