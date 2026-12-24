@@ -90,6 +90,11 @@ const stub = () => {
   ok(await waitFor(async () => JSON.stringify(await b.evaluate(() => booth)) === JSON.stringify({ layout: 'grid', frame: 'ink', filter: 'mono', caption: 'Malam minggu', swapped: false }), 5000) >= 0 && (await b.$eval('#shootBtn', e => e.textContent)) === 'Start 4-pose timer (3-2-1)', 'layout, bingkai, filter, dan teks foto A ikut di B');
   await b.$eval('#swapBtn', e => e.click());
   ok(await waitFor(() => a.evaluate(() => booth.swapped && persons().order[0].k === 1), 5000) >= 0, 'tukar frame dari B ikut di A');
+  const bgBefore = await b.evaluate(() => bg);
+  await a.evaluate(() => { toPartner({ bg: 'constructor' }); dcSend({ booth: { layout: 'toString', frame: 'constructor', filter: 'valueOf', caption: 'jahat' } }); });
+  ok(await waitFor(() => b.evaluate(() => booth.caption === 'jahat'), 5000) >= 0 && await b.evaluate(() => booth.layout === 'side' && booth.frame === 'sodium' && booth.filter === 'natural' && JSON.parse(store.get('booth')).layout === 'side'), 'nama bawaan Object di {booth} dari pasangan ditolak');
+  await sleep(500);
+  ok(await b.evaluate(() => bg) === bgBefore && await b.evaluate(() => !validBg('constructor') && !validBg('__proto__') && validBg('night')), 'nama bawaan Object di {bg} dari pasangan ditolak');
   await a.$eval('#optLayout [data-v=side]', e => e.click());
   await sleep(300);
   await a.$eval('#shootBtn', e => e.click());

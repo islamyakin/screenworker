@@ -36,7 +36,8 @@ const BOOTH_FPS = 20;
 const NS_CDN = 'https://cdn.jsdelivr.net/npm/@sapphi-red/web-noise-suppressor@0.4.2/dist';
 const NS_SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const validBg = (v) => typeof v === 'string' && (v in BGS || (v.length < 250e3 && IMG_RE.test(v)));
+const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+const validBg = (v) => typeof v === 'string' && (has(BGS, v) || (v.length < 250e3 && IMG_RE.test(v)));
 
 const fmtKbps = (k) => (k >= 1000 ? (k / 1000).toFixed(1) + ' Mbps' : Math.round(k) + ' kbps');
 const isLive = (p) => !!p && p.connectionState === 'connected';
@@ -712,9 +713,9 @@ const FILTERS = { natural: ['Natural', 'none'], mono: ['Mono Film', 'grayscale(1
 function validBooth(o) {
   o = o && typeof o === 'object' ? o : {};
   return {
-    layout: o.layout in LAYOUTS ? o.layout : 'side',
-    frame: o.frame in FRAMES ? o.frame : 'sodium',
-    filter: o.filter in FILTERS ? o.filter : 'natural',
+    layout: has(LAYOUTS, o.layout) ? o.layout : 'side',
+    frame: has(FRAMES, o.frame) ? o.frame : 'sodium',
+    filter: has(FILTERS, o.filter) ? o.filter : 'natural',
     caption: typeof o.caption === 'string' ? o.caption.slice(0, 44) : '',
     swapped: o.swapped === true,
   };
