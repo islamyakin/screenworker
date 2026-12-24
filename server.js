@@ -28,7 +28,9 @@ function prepare(data, type) {
   return {
     type,
     raw,
-    br: text && zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }),
+    br:
+      text &&
+      zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }),
     gzip: text && zlib.gzipSync(raw, { level: 9 }),
     etag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"',
   };
@@ -49,8 +51,13 @@ function sendFile(req, res, page) {
   }
   const ae = req.headers['accept-encoding'] || '';
   let body = page.raw;
-  if (page.br && /\bbr\b/.test(ae)) { body = page.br; headers['content-encoding'] = 'br'; }
-  else if (page.gzip && /\bgzip\b/.test(ae)) { body = page.gzip; headers['content-encoding'] = 'gzip'; }
+  if (page.br && /\bbr\b/.test(ae)) {
+    body = page.br;
+    headers['content-encoding'] = 'br';
+  } else if (page.gzip && /\bgzip\b/.test(ae)) {
+    body = page.gzip;
+    headers['content-encoding'] = 'gzip';
+  }
   headers['content-length'] = body.length;
   res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : body);
@@ -63,11 +70,26 @@ function sendText(res, status, text, type = 'text/plain') {
 
 const server = http.createServer(async (req, res) => {
   const pathname = req.url.split('?')[0];
-  if (pathname === '/config') return sendText(res, 200, JSON.stringify({ iceServers: await iceServers(process.env) }), 'application/json');
-  if (pathname === '/healthz') return sendText(res, 200, 'ok');
-  if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, '');
-  if (files.has(pathname)) return sendFile(req, res, files.get(pathname));
-  if (pathname !== '/' && pathname !== '/index.html') return sendText(res, 404, 'not found');
+  if (pathname === '/config') {
+    return sendText(
+      res,
+      200,
+      JSON.stringify({ iceServers: await iceServers(process.env) }),
+      'application/json',
+    );
+  }
+  if (pathname === '/healthz') {
+    return sendText(res, 200, 'ok');
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendText(res, 405, '');
+  }
+  if (files.has(pathname)) {
+    return sendFile(req, res, files.get(pathname));
+  }
+  if (pathname !== '/' && pathname !== '/index.html') {
+    return sendText(res, 404, 'not found');
+  }
   sendFile(req, res, indexPage);
 });
 
@@ -80,7 +102,9 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_PAYLOAD }
 wss.on('connection', (ws) => {
   rooms.open(ws);
   ws.alive = true;
-  ws.on('pong', () => { ws.alive = true; });
+  ws.on('pong', () => {
+    ws.alive = true;
+  });
   ws.on('message', (raw) => rooms.message(ws, raw.toString()));
   ws.on('close', () => rooms.close(ws));
   ws.on('error', () => {});
@@ -88,7 +112,10 @@ wss.on('connection', (ws) => {
 
 const heartbeat = setInterval(() => {
   for (const ws of wss.clients) {
-    if (!ws.alive) { ws.terminate(); continue; }
+    if (!ws.alive) {
+      ws.terminate();
+      continue;
+    }
     ws.alive = false;
     ws.ping();
   }
@@ -96,13 +123,17 @@ const heartbeat = setInterval(() => {
 
 build().then((html) => {
   indexPage = prepare(html, TYPES['.html']);
-  for (const f of FILES) files.set('/' + f, prepare(fs.readFileSync(path.join(SRC, f)), TYPES[path.extname(f)]));
+  for (const f of FILES) {
+    files.set('/' + f, prepare(fs.readFileSync(path.join(SRC, f)), TYPES[path.extname(f)]));
+  }
   server.listen(PORT, () => console.log(`Kino jalan di http://localhost:${PORT}`));
 });
 
 function shutdown() {
   clearInterval(heartbeat);
-  for (const ws of wss.clients) ws.close(1001);
+  for (const ws of wss.clients) {
+    ws.close(1001);
+  }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();
 }

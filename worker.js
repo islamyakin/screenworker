@@ -5,13 +5,20 @@ export default {
   async fetch(req, env) {
     const { pathname } = new URL(req.url);
     if (pathname === '/ws') {
-      if (req.headers.get('upgrade') !== 'websocket') return new Response('butuh websocket', { status: 426 });
+      if (req.headers.get('upgrade') !== 'websocket') {
+        return new Response('butuh websocket', { status: 426 });
+      }
       return env.SIGNAL.get(env.SIGNAL.idFromName('global')).fetch(req);
     }
     if (pathname === '/config') {
-      return Response.json({ iceServers: await iceServers(env) }, { headers: { 'cache-control': 'no-store' } });
+      return Response.json(
+        { iceServers: await iceServers(env) },
+        { headers: { 'cache-control': 'no-store' } },
+      );
     }
-    if (pathname === '/healthz') return new Response('ok');
+    if (pathname === '/healthz') {
+      return new Response('ok');
+    }
     return new Response('not found', { status: 404 });
   },
 };
@@ -27,7 +34,12 @@ export class Signal extends DurableObject {
     ws.accept();
     this.rooms.open(ws);
     ws.addEventListener('message', (e) => this.rooms.message(ws, e.data));
-    ws.addEventListener('close', () => { this.rooms.close(ws); try { ws.close(); } catch {} });
+    ws.addEventListener('close', () => {
+      this.rooms.close(ws);
+      try {
+        ws.close();
+      } catch {}
+    });
     ws.addEventListener('error', () => this.rooms.close(ws));
     return new Response(null, { status: 101, webSocket: client });
   }

@@ -3,32 +3,52 @@
 const ROOM_RE = /^[a-z0-9-]{4,40}$/;
 const MAX_PAYLOAD = 256 * 1024;
 
-const newId = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
-const tx = (ws, obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+const newId = () =>
+  [...crypto.getRandomValues(new Uint8Array(6))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+const tx = (ws, obj) => {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify(obj));
+  }
+};
 
 function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
   const rooms = new Map();
 
   const getRoom = (id) => {
-    if (!rooms.has(id)) rooms.set(id, { host: null, key: null, viewers: new Map() });
+    if (!rooms.has(id)) {
+      rooms.set(id, { host: null, key: null, viewers: new Map() });
+    }
     return rooms.get(id);
   };
   const cleanup = (id) => {
     const r = rooms.get(id);
-    if (r && !r.host && r.viewers.size === 0) rooms.delete(id);
+    if (r && !r.host && r.viewers.size === 0) {
+      rooms.delete(id);
+    }
   };
 
   function host(ws, r, m) {
     const key = typeof m.key === 'string' ? m.key.slice(0, 64) : '';
-    if (r.key && r.key !== key) return tx(ws, { t: 'error', msg: 'This room is already in use by someone else.' });
+    if (r.key && r.key !== key) {
+      return tx(ws, { t: 'error', msg: 'This room is already in use by someone else.' });
+    }
     if (r.host && r.host !== ws) {
       const old = r.host;
       old.room = null;
-      try { drop(old); } catch {}
+      try {
+        drop(old);
+      } catch {}
     }
-    r.key = key; r.host = ws; ws.room = m.room; ws.role = 'host';
+    r.key = key;
+    r.host = ws;
+    ws.room = m.room;
+    ws.role = 'host';
     tx(ws, { t: 'hosted', viewers: [...r.viewers.keys()] });
-    for (const v of r.viewers.values()) tx(v, { t: 'host-here' });
+    for (const v of r.viewers.values()) {
+      tx(v, { t: 'host-here' });
+    }
   }
 
   function join(ws, r, m) {
@@ -36,54 +56,88 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
       cleanup(m.room);
       return tx(ws, { t: 'error', msg: 'Room is full.' });
     }
-    r.viewers.set(ws.id, ws); ws.room = m.room; ws.role = 'view';
+    r.viewers.set(ws.id, ws);
+    ws.room = m.room;
+    ws.role = 'view';
     tx(ws, { t: 'joined', id: ws.id, host: !!r.host });
     tx(r.host, { t: 'viewer', id: ws.id });
   }
 
   function relay(ws, r, m) {
     let target = null;
-    if (ws.role === 'host' && r.host === ws) target = r.viewers.get(m.to);
-    else if (ws.role === 'view' && m.to === 'host') target = r.host;
+    if (ws.role === 'host' && r.host === ws) {
+      target = r.viewers.get(m.to);
+    } else if (ws.role === 'view' && m.to === 'host') {
+      target = r.host;
+    }
     tx(target, { t: 'signal', from: ws.id, data: m.data });
   }
 
   function end(ws, r) {
     const id = ws.room;
-    r.host = null; r.key = null; ws.room = null;
-    for (const v of r.viewers.values()) tx(v, { t: 'host-left', ended: true });
+    r.host = null;
+    r.key = null;
+    ws.room = null;
+    for (const v of r.viewers.values()) {
+      tx(v, { t: 'host-left', ended: true });
+    }
     cleanup(id);
   }
 
   return {
-    open(ws) { ws.id = newId(); },
+    open(ws) {
+      ws.id = newId();
+    },
 
     message(ws, raw) {
-      if (typeof raw !== 'string' || raw.length > MAX_PAYLOAD) return ws.close(1009, 'terlalu besar');
+      if (typeof raw !== 'string' || raw.length > MAX_PAYLOAD) {
+        return ws.close(1009, 'terlalu besar');
+      }
       let m;
-      try { m = JSON.parse(raw); } catch { return; }
-      if (!m || typeof m !== 'object') return;
+      try {
+        m = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (!m || typeof m !== 'object') {
+        return;
+      }
 
       if (m.t === 'host' || m.t === 'join') {
-        if (ws.room) return;
-        if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) return tx(ws, { t: 'error', msg: 'Invalid room code.' });
+        if (ws.room) {
+          return;
+        }
+        if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) {
+          return tx(ws, { t: 'error', msg: 'Invalid room code.' });
+        }
         return (m.t === 'host' ? host : join)(ws, getRoom(m.room), m);
       }
       const r = ws.room && rooms.get(ws.room);
-      if (!r) return;
-      if (m.t === 'signal') relay(ws, r, m);
-      else if (m.t === 'end' && ws.role === 'host' && r.host === ws) end(ws, r);
+      if (!r) {
+        return;
+      }
+      if (m.t === 'signal') {
+        relay(ws, r, m);
+      } else if (m.t === 'end' && ws.role === 'host' && r.host === ws) {
+        end(ws, r);
+      }
     },
 
     close(ws) {
       const id = ws.room;
-      if (!id) return;
+      if (!id) {
+        return;
+      }
       ws.room = null;
       const r = rooms.get(id);
-      if (!r) return;
+      if (!r) {
+        return;
+      }
       if (ws.role === 'host' && r.host === ws) {
         r.host = null;
-        for (const v of r.viewers.values()) tx(v, { t: 'host-left', ended: false });
+        for (const v of r.viewers.values()) {
+          tx(v, { t: 'host-left', ended: false });
+        }
       } else if (ws.role === 'view' && r.viewers.get(ws.id) === ws) {
         r.viewers.delete(ws.id);
         tx(r.host, { t: 'viewer-left', id: ws.id });
@@ -96,34 +150,55 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
 async function iceServers(env) {
   if (env.CF_TURN_KEY_ID && env.CF_TURN_KEY_API_TOKEN) {
     const list = await cloudflareTurn(env);
-    if (list) return list;
+    if (list) {
+      return list;
+    }
   }
   const list = [{ urls: (env.STUN_URLS || 'stun:stun.l.google.com:19302').split(',') }];
   if (env.TURN_URLS) {
     const urls = env.TURN_URLS.split(',');
-    if (env.TURN_SECRET) list.push({ urls, ...(await coturnCredential(env.TURN_SECRET)) });
-    else list.push({ urls, username: env.TURN_USER, credential: env.TURN_PASS });
+    if (env.TURN_SECRET) {
+      list.push({ urls, ...(await coturnCredential(env.TURN_SECRET)) });
+    } else {
+      list.push({ urls, username: env.TURN_USER, credential: env.TURN_PASS });
+    }
   }
   return list;
 }
 
 async function cloudflareTurn(env) {
   try {
-    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.CF_TURN_KEY_ID}/credentials/generate-ice-servers`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${env.CF_TURN_KEY_API_TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ ttl: 86400 }),
-    });
-    if (r.ok) return (await r.json()).iceServers;
+    const r = await fetch(
+      `https://rtc.live.cloudflare.com/v1/turn/keys/${env.CF_TURN_KEY_ID}/credentials/generate-ice-servers`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${env.CF_TURN_KEY_API_TOKEN}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ ttl: 86400 }),
+      },
+    );
+    if (r.ok) {
+      return (await r.json()).iceServers;
+    }
     console.error('turn cloudflare', r.status, await r.text());
-  } catch (e) { console.error('turn cloudflare', e); }
+  } catch (e) {
+    console.error('turn cloudflare', e);
+  }
   return null;
 }
 
 async function coturnCredential(secret, ttl = 6 * 3600) {
   const username = `${Math.floor(Date.now() / 1000) + ttl}:layar`;
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-1' },
+    false,
+    ['sign'],
+  );
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(username)));
   return { username, credential: btoa(String.fromCharCode(...sig)) };
 }

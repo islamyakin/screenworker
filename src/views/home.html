@@ -1,0 +1,152 @@
+<section id="home" data-surface="ink">
+  <div class="wrap hwrap" id="hwrap">
+    <div class="hgrid">
+      <div class="hleft">
+        <span class="wm big" data-text="KINO/02"></span>
+        <h1>Nobar, video call, and photos for two.</h1>
+        <p class="lead">
+          One private room to watch together, talk FaceTime style in Duet Time, then stand in one
+          frame in Duet Studio.
+        </p>
+        <div class="try">
+          <p class="mono kick">Try it on the stage</p>
+          <div class="row">
+            <button type="button" class="btn tall" id="dLove">
+              <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 13.5 2.5 8a3 3 0 0 1 4.2-4.3L8 5l1.3-1.3A3 3 0 0 1 13.5 8z" /></svg
+              >Send love
+            </button>
+            <button type="button" class="btn tall" id="dSnap">
+              <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1.5 4.5h3l1.5-2h4l1.5 2h3v9h-13z" />
+                <circle cx="8" cy="8.5" r="2.5" /></svg
+              >Demo snap
+            </button>
+            <button type="button" class="btn tall" id="dScene">
+              <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1.5 4h3l7 8h3M1.5 12h3l7-8h3M12 2l2.5 2L12 6M12 10l2.5 2-2.5 2" /></svg
+              >Change scene
+            </button>
+          </div>
+        </div>
+      </div>
+      <figure class="demo" id="demo">
+        <header class="dhead">
+          <span><b id="demoName">Duet Time</b><span class="sep">·</span>Alice &amp; Bob</span>
+          <div class="seg" role="tablist" aria-label="Demo scene">
+            <button type="button" role="tab" data-scene="nobar">01 Nobar</button>
+            <button type="button" role="tab" data-scene="time">02 Duet Time</button>
+            <button type="button" role="tab" data-scene="studio">03 Duet Studio</button>
+          </div>
+        </header>
+        <div class="dstage" id="dstage">
+          <canvas id="demoCv" aria-label="Demo of Kino with two pixel avatars"></canvas>
+          <div class="dock" aria-hidden="true">
+            <i class="on"
+              ><svg class="ic" viewBox="0 0 16 16">
+                <path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5" /></svg
+            ></i>
+            <i class="on"
+              ><svg class="ic" viewBox="0 0 16 16">
+                <path d="M6 2.5h4v6H6zM3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5" /></svg
+            ></i>
+            <i
+              ><svg class="ic" viewBox="0 0 16 16">
+                <path d="M1.5 2.5h13v9h-13zM5 14.5h6M8 9V5M6 7l2-2 2 2" /></svg
+            ></i>
+            <i
+              ><svg class="ic" viewBox="0 0 16 16">
+                <path d="M1.5 4.5h3l1.5-2h4l1.5 2h3v9h-13z" />
+                <circle cx="8" cy="8.5" r="2.5" /></svg
+            ></i>
+            <i class="end"
+              ><svg class="ic" viewBox="0 0 16 16">
+                <path d="M2 2l12 12M3 6.5c3-3 7-3 10 0l-1.5 2-2-1V5.8" /></svg
+            ></i>
+          </div>
+          <div class="fx" id="dfx"></div>
+        </div>
+        <figcaption>
+          <span id="demoCap"></span><span class="mono">Click the stage for effects</span>
+        </figcaption>
+      </figure>
+    </div>
+    <form class="joinbar" id="joinForm" data-surface="sodium" novalidate>
+      <div class="fld">
+        <label class="lbl" for="name">Name</label>
+        <input
+          class="inp"
+          id="name"
+          maxlength="28"
+          placeholder="Your nickname"
+          autocomplete="nickname"
+        />
+      </div>
+      <div class="fld">
+        <label class="lbl" for="code">Room code</label>
+        <div class="combo">
+          <input
+            class="inp mono"
+            id="code"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Code or link"
+          />
+          <button type="button" class="rnd" id="rnd" aria-label="Make a new random code">
+            <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M13 3v3h-3M3 13v-3h3M12.5 6A5 5 0 0 0 3.5 6M3.5 10a5 5 0 0 0 9 0" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="fld">
+        <span class="lbl" id="roomLbl">Room</span>
+        <div class="seg big" role="radiogroup" aria-labelledby="roomLbl">
+          <button type="button" role="radio" data-room="nobar">Nobar</button>
+          <button type="button" role="radio" data-room="time">Duet Time</button>
+          <button type="button" role="radio" data-room="studio">Studio</button>
+        </div>
+      </div>
+      <button class="pri go">
+        <span id="goLbl">Start Duet Time</span><span aria-hidden="true">→</span>
+      </button>
+    </form>
+    <p class="err" id="homeErr" role="alert" hidden></p>
+    <div class="hnote">
+      <p class="note">Send the same code to your partner. Two people per room, no account.</p>
+      <div id="installRow" hidden>
+        <button type="button" class="btn sm" id="installBtn">Install app</button>
+      </div>
+      <p class="note" id="iosInstall" hidden>
+        To install on iPhone or iPad, tap Share, then Add to Home Screen.
+      </p>
+    </div>
+  </div>
+  <div class="sec cards" data-surface="sodium">
+    <div class="wrap">
+      <div class="chead">
+        <h2>Three rooms, one moment.</h2>
+        <span>Duet Time · Duet Studio · Nobar</span>
+      </div>
+      <div id="cards"></div>
+    </div>
+  </div>
+  <div class="sec wall" data-surface="paper">
+    <div class="wrap">
+      <div class="chead">
+        <div>
+          <h2>Photo wall for two</h2>
+          <p class="note" id="wallN"></p>
+        </div>
+        <div class="row">
+          <button class="btn" data-go="studio">New photo</button
+          ><button class="pri" data-go="gallery">
+            <span>Open gallery</span><span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+      <div class="wgrid" id="wall"></div>
+    </div>
+  </div>
+</section>

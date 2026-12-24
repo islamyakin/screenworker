@@ -18,6 +18,7 @@ Pindah tab, ke beranda, lalu balik lagi tidak memutus sambungan. Tampilannya men
 ```bash
 npm install
 npm start            # http://localhost:8080
+npm run check        # cek aturan penulisan kode
 ```
 
 Atau pakai Docker
@@ -35,7 +36,7 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 - Satu ruang untuk dua orang. Orang ketiga yang membuka link atau kode yang sama akan ditolak.
 - Link ruang bentuknya `/?d=kode`. Link lama `/?r=kode` masih jalan dan diarahkan ke ruang yang sama.
 - Bisa di-install sebagai aplikasi (PWA) di desktop, tablet, dan HP. Di Chrome/Edge pakai tombol Install app di beranda, di iPhone/iPad lewat Share lalu Add to Home Screen.
-- Semua halaman jadi satu file, sekitar 19 KB setelah minify + gzip. Font Inter Tight dan JetBrains Mono diambil dari Google Fonts dengan `display=swap`, jadi teks langsung tampil pakai font sistem dulu.
+- Semua halaman jadi satu file, sekitar 41 KB setelah minify + gzip. Font Inter Tight dan JetBrains Mono diambil dari Google Fonts dengan `display=swap`, jadi teks langsung tampil pakai font sistem dulu.
 - Tombol (Pixel animation) di footer mematikan animasi pixel (jejak kursor, sapuan tombol, panggung demo di beranda). Bawaannya mati kalau perangkat minta reduced motion.
 
 ## Nobar

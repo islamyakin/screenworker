@@ -1,0 +1,60 @@
+import { applyParams, isLive } from './peer.js';
+import { receiveTier } from './quality.js';
+import { TIERS } from '../config/media.js';
+import { $ } from '../core/dom.js';
+import { myName } from '../core/profile.js';
+import { state } from '../core/state.js';
+import { stopShare } from '../nobar/screen-share.js';
+import { renderStage } from '../nobar/stage.js';
+import { paintTitle } from '../room/status.js';
+import { paintTime } from '../time/duet-time.js';
+
+export const myStatus = () => ({
+  cam: !!state.myCam,
+  mic: !!state.myMic,
+  share: !!state.screenStream,
+  q: receiveTier(),
+  auto: state.receiveChoice === 'auto',
+  name: myName(),
+});
+
+export function partnerState(me) {
+  const was = state.partner.share;
+  state.partner = {
+    cam: !!me.cam,
+    mic: !!me.mic,
+    share: !!me.share,
+    q: TIERS.includes(me.q) ? me.q : null,
+    auto: me.auto !== false,
+    name: typeof me.name === 'string' ? me.name.trim().slice(0, 28) : '',
+  };
+  if (state.partner.share !== was) {
+    state.lagHistory = [];
+    state.lastInbound = null;
+    state.partnerStats = null;
+    state.stallCount = 0;
+  }
+  if (state.partner.share && state.screenStream) {
+    stopShare();
+  }
+  applyParams();
+  renderStage();
+  paintPartner();
+}
+
+export function paintPartner() {
+  const live = isLive(state.pc);
+  const name = state.partner.name || 'Partner';
+  for (const el of document.querySelectorAll('.pname')) {
+    el.textContent = name + (live && !state.partner.mic ? ' · mic off' : '');
+  }
+  $('nYou').classList.toggle('off', !(live && state.partner.cam));
+  if (live && !state.callStart) {
+    state.callStart = Date.now();
+  }
+  if (!live) {
+    state.callStart = 0;
+  }
+  paintTitle();
+  paintTime();
+}

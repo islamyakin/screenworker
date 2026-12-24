@@ -1,0 +1,140 @@
+<div id="nobar" class="rv">
+  <div class="stage">
+    <div class="nmain">
+      <article class="screen">
+        <header class="cap">
+          <span class="name"
+            ><span class="dot" id="sdot"></span><b id="sstate">Pixel Cinema</b></span
+          >
+          <button id="stat" aria-label="Quality and lag">Quality ▾</button>
+        </header>
+        <div class="vbox">
+          <canvas id="cinema" width="960" height="540" aria-label="Pixel Cinema screen"></canvas>
+          <iframe
+            id="ytf"
+            title="YouTube player for both of you"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="autoplay; encrypted-media; picture-in-picture"
+            hidden
+          ></iframe>
+          <video id="filev" playsinline controls controlslist="nofullscreen" hidden></video>
+          <video id="screenv" playsinline autoplay muted></video>
+          <div class="fx" id="nfx" aria-live="polite"></div>
+          <div class="msg" id="smsg" hidden></div>
+        </div>
+        <div id="qinfo" class="info" hidden>
+          <label class="lbl" for="q1">When you share, send at most</label>
+          <select class="inp" id="q1"></select>
+          <label class="lbl" for="vq">When your partner shares, receive</label>
+          <select class="inp" id="vq">
+            <option value="auto">Auto, follow my network</option>
+          </select>
+          <p class="note" id="vnow"></p>
+          <canvas class="hist" id="vhist"></canvas>
+          <p class="note" id="vwhy"></p>
+          <p class="note mono" id="vnum"></p>
+          <div class="legend"></div>
+        </div>
+      </article>
+      <div class="srcbar">
+        <button class="btn blue" id="shareBtn">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1.5 2.5h13v9h-13zM5 14.5h6M8 9V5M6 7l2-2 2 2" /></svg
+          ><span>Share screen</span>
+        </button>
+        <button class="btn" id="fileBtn">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 10.5V2M5 5l3-3 3 3M2 10v4h12v-4" /></svg
+          ><span>Local video</span>
+        </button>
+        <input type="file" id="fileIn" accept="video/*" hidden />
+        <button class="btn" id="ytBtn" aria-expanded="false">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1.5 3.5h13v9h-13zM6.5 6v4l3.5-2z" /></svg
+          ><span>YouTube link</span>
+        </button>
+        <button class="btn" id="reelBtn">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M1.5 2.5h13v11h-13zM4 2.5v11M12 2.5v11M1.5 6h2.5M1.5 10h2.5M12 6h2.5M12 10h2.5"
+            /></svg
+          ><span>Pixel Cinema</span>
+        </button>
+        <button class="btn" id="reelPlay"><span>Pause</span></button>
+      </div>
+      <form class="ytform" id="ytForm" novalidate hidden>
+        <label class="sr" for="ytUrl">YouTube link to watch together</label>
+        <input
+          class="inp"
+          id="ytUrl"
+          type="url"
+          placeholder="Paste a YouTube link (https://youtu.be/...)"
+          autocomplete="off"
+        />
+        <button class="pri" type="submit"><span>Play together</span></button>
+        <p class="err" id="ytErr" role="alert" hidden></p>
+      </form>
+      <footer class="bar" id="nbar">
+        <button class="btn unmute" hidden>Turn on sound</button>
+        <button class="btn media" data-k="video">Camera</button>
+        <button class="btn media" data-k="audio">Mic</button>
+        <button
+          class="btn nc"
+          aria-pressed="true"
+          title="Filter out background noise from your mic"
+        >
+          Noise cancel
+        </button>
+        <button class="btn fs">Full screen</button>
+        <button class="pri" data-go="studio"><span>To Duet Studio</span></button>
+        <button class="btn coral leave">Leave</button>
+      </footer>
+      <p class="note" id="noShare" hidden>
+        This device can't share its screen (usually phones). Your partner can share from a laptop.
+      </p>
+    </div>
+    <aside class="side">
+      <div class="tiles" id="ntiles">
+        <div class="tile me off" id="nMe">
+          <video id="mytile" playsinline autoplay muted></video><canvas class="ava"></canvas
+          ><span class="who">You</span>
+        </div>
+        <div class="tile you off" id="nYou">
+          <video id="ptile" playsinline autoplay muted></video><canvas class="ava"></canvas
+          ><span class="who pname">Partner</span>
+        </div>
+      </div>
+      <div class="rxbox">
+        <span class="plbl">(Quick reactions)</span>
+        <div class="rxgrid">
+          <button class="btn sm mono" data-react="♥" aria-label="Send a heart">♥</button
+          ><button class="btn sm mono" data-react="★" aria-label="Send a star">★</button
+          ><button class="btn sm mono" data-react="HAHA">HAHA</button
+          ><button class="btn sm mono" data-react="MISS YOU">MISS YOU</button>
+        </div>
+      </div>
+      <div class="chat">
+        <div class="chathead">
+          <span class="plbl">(Chat for two)</span><span class="mono" id="chatN">0 messages</span>
+        </div>
+        <div class="clist" id="clist">
+          <p class="cempty">No messages yet. Say hi or send a reaction while the film plays.</p>
+        </div>
+        <form class="cform" id="chatForm">
+          <label class="sr" for="chatIn">Message to your partner</label>
+          <input
+            id="chatIn"
+            maxlength="240"
+            placeholder="Write to your partner…"
+            autocomplete="off"
+          />
+          <button type="submit">
+            <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M1.5 8 14.5 2l-3 12-4-4.5zM7.5 9.5 14.5 2" /></svg
+            ><span>Send</span>
+          </button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</div>

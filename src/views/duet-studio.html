@@ -1,0 +1,105 @@
+<div id="studio" class="rv" hidden>
+  <div class="stage">
+    <div class="smain">
+      <div class="boothbox">
+        <canvas
+          id="booth"
+          aria-label="Live Duet Studio print with both cameras in one frame"
+        ></canvas>
+        <div class="count" id="count" aria-live="assertive" hidden>
+          <b id="countN">3</b><span id="countPose"></span>
+        </div>
+        <div class="fx" id="sfx"></div>
+        <div class="msg" id="dmsg" hidden></div>
+      </div>
+      <div class="shutter">
+        <button class="pri" id="shootBtn">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5.5 1.5h5M8 4v4l2.5 1.5M8 14.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11" /></svg
+          ><span>Take photo together (3-2-1)</span>
+        </button>
+        <button class="btn" id="snapBtn">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M9 1.5 3 9h5l-1 5.5L13 7H8z" /></svg
+          ><span>Quick snap</span>
+        </button>
+      </div>
+      <footer class="bar" id="dbar">
+        <button class="btn unmute" hidden>Turn on sound</button>
+        <button class="btn media" data-k="video">Camera</button>
+        <button class="btn media" data-k="audio">Mic</button>
+        <button
+          class="btn nc"
+          aria-pressed="true"
+          title="Filter out background noise from your mic"
+        >
+          Noise cancel
+        </button>
+        <button class="btn" id="swapBtn">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3" /></svg
+          ><span>Swap frame</span>
+        </button>
+        <button class="btn" id="smirror" aria-pressed="true">Mirror</button>
+        <button class="btn fs">Full screen</button>
+        <button class="btn coral leave">Leave</button>
+      </footer>
+    </div>
+    <aside class="side">
+      <div class="spanel" data-surface="paper">
+        <div>
+          <b class="slbl">Layout</b>
+          <div class="opts two" id="optLayout"></div>
+        </div>
+        <div>
+          <b class="slbl">Frame</b>
+          <div class="opts wrapx" id="optFrame"></div>
+        </div>
+        <div>
+          <b class="slbl">Filter</b>
+          <div class="opts four" id="optFilter"></div>
+        </div>
+        <div>
+          <label class="slbl" for="caption">Caption</label
+          ><input
+            class="inp"
+            id="caption"
+            maxlength="44"
+            placeholder="Saturday night, together"
+            autocomplete="off"
+          />
+        </div>
+        <div>
+          <b class="slbl">Background</b>
+          <div class="swatches" id="swatches"></div>
+          <label class="chk"
+            ><input type="checkbox" id="sceneOn" /> Same scene: cut you both out of your
+            rooms</label
+          >
+          <p class="note" id="sceneNote"></p>
+          <div class="row">
+            <button class="btn sm" id="bgUp">Upload image</button
+            ><input type="file" id="bgFile" accept="image/*" hidden /><span class="note"
+              >Your partner sees the same settings.</span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="printcard" data-surface="sodium">
+        <div class="phead"><b>Latest print</b><span class="mono" id="printWhen"></span></div>
+        <p class="pempty" id="printEmpty">
+          Press <b>Take photo together</b> or <b>Quick snap</b> to print your duet photo.
+        </p>
+        <img id="printImg" alt="" hidden />
+        <a class="pri" id="printDl" download hidden><span>Download PNG</span></a>
+        <p class="note" id="printSaved" hidden>
+          Saved to the <a class="ul" href="/#gallery" data-go="gallery">Gallery</a> on this device.
+        </p>
+      </div>
+    </aside>
+  </div>
+  <div class="srcvid" aria-hidden="true">
+    <video id="selfv" playsinline autoplay muted></video
+    ><video id="pcam" playsinline autoplay muted></video>
+  </div>
+</div>

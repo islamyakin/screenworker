@@ -1,0 +1,56 @@
+<dialog id="invite" data-surface="paper" aria-labelledby="ivTitle">
+  <div class="ivhead">
+    <h2 id="ivTitle">Room for two</h2>
+    <button class="btn sq" id="ivX" aria-label="Close">
+      <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
+    </button>
+  </div>
+  <div class="ivbox" data-surface="sodium">
+    <div class="ivrow"><span>Room code</span><span class="mono" id="ivState"></span></div>
+    <div class="ivrow">
+      <b class="mono" id="ivCode"></b>
+      <div class="row">
+        <button class="btn sm" id="ivCopyCode">Copy code</button
+        ><button class="btn sm" id="ivCopyLink">Copy link</button>
+      </div>
+    </div>
+    <p class="note">
+      Send the link to your partner. When they open it on their own device, Nobar, Duet Time and
+      Duet Studio connect on their own.
+    </p>
+  </div>
+  <form id="ivForm" novalidate>
+    <div class="fld">
+      <label class="lbl" for="ivName">Name</label
+      ><input
+        class="inp"
+        id="ivName"
+        maxlength="28"
+        placeholder="Your nickname"
+        autocomplete="nickname"
+      />
+    </div>
+    <div class="fld">
+      <label class="lbl" for="ivNew">Change or join a room code</label>
+      <div class="combo">
+        <input
+          class="inp mono"
+          id="ivNew"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="Code or link"
+        /><button type="button" class="rnd" id="ivRnd" aria-label="Make a new random code">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M13 3v3h-3M3 13v-3h3M12.5 6A5 5 0 0 0 3.5 6M3.5 10a5 5 0 0 0 9 0" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <p class="err" id="ivErr" role="alert" hidden></p>
+    <div class="ivacts">
+      <button type="button" class="btn" id="ivCancel">Cancel</button
+      ><button class="pri"><span>Save &amp; join</span></button>
+    </div>
+  </form>
+</dialog>

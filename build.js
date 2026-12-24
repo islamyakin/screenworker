@@ -1,37 +1,66 @@
 'use strict';
+
 const fs = require('fs');
 const path = require('path');
+const esbuild = require('esbuild');
 const { minify } = require('html-minifier-terser');
 
 const SRC = path.join(__dirname, 'src');
 const OUT = path.join(__dirname, 'dist');
-const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8');
-const FILES = ['sw.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
+const FILES = [
+  'sw.js',
+  'manifest.webmanifest',
+  'icon.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable.png',
+  'apple-touch-icon.png',
+];
 
-function inline(html) {
-  return html
-    .replace(/<link rel="stylesheet" href="([\w.]+)">/g, (_, f) => `<style>${read(f)}</style>`)
-    .replace(/<script src="([\w.]+)"><\/script>/g, (_, f) => `<script>${read(f)}</script>`);
+const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8');
+
+async function bundle(entry) {
+  const result = await esbuild.build({
+    entryPoints: [path.join(SRC, entry)],
+    bundle: true,
+    minify: true,
+    write: false,
+    charset: 'utf8',
+    format: entry.endsWith('.js') ? 'iife' : undefined,
+    target: entry.endsWith('.js') ? 'es2020' : undefined,
+  });
+  return result.outputFiles[0].text.trim();
 }
 
-const page = (file) => minify(inline(read(file)), {
-  collapseWhitespace: true,
-  removeComments: true,
-  minifyCSS: true,
-  minifyJS: { compress: { passes: 2 } },
-  useShortDoctype: true,
-});
+const includeViews = (html) =>
+  html.replace(/<!-- include ([\w-]+) -->/g, (_, name) => includeViews(read(`views/${name}.html`)));
 
-const build = () => page('index.html');
+async function build() {
+  const [styles, boot, scripts] = await Promise.all([
+    bundle('styles/main.css'),
+    bundle('js/boot.js'),
+    bundle('js/main.js'),
+  ]);
+  const html = includeViews(read('index.html'))
+    .replace('<!-- styles -->', () => `<style>${styles}</style>`)
+    .replace('<!-- boot -->', () => `<script>${boot}</script>`)
+    .replace('<!-- scripts -->', () => `<script>${scripts}</script>`);
+  return minify(html, { collapseWhitespace: true, removeComments: true, useShortDoctype: true });
+}
+
+async function writeDist() {
+  const html = await build();
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, 'index.html'), html);
+  for (const file of ['_headers', ...FILES]) {
+    fs.copyFileSync(path.join(SRC, file), path.join(OUT, file));
+  }
+  console.log(`dist/index.html ${html.length} B`);
+}
 
 if (require.main === module) {
-  build().then((html) => {
-    fs.rmSync(OUT, { recursive: true, force: true });
-    fs.mkdirSync(OUT, { recursive: true });
-    fs.writeFileSync(path.join(OUT, 'index.html'), html);
-    for (const f of ['_headers', ...FILES]) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
-    console.log(`dist/index.html ${html.length} B`);
-  });
+  writeDist();
 }
 
 module.exports = { build, SRC, FILES };

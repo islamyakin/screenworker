@@ -1,0 +1,93 @@
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 64px;
+  flex: none;
+  border-bottom: 1px solid var(--fg);
+  display: flex;
+  align-items: center;
+}
+.top > .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.wm {
+  display: inline-flex;
+  color: inherit;
+  flex: none;
+}
+.wm svg {
+  display: block;
+  height: 22px;
+  width: auto;
+  shape-rendering: crispEdges;
+}
+.top .wm {
+  padding: 8px 0;
+}
+.nav {
+  display: none;
+  align-items: center;
+  gap: 28px;
+}
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.acts .pri {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.acts .btn.sq {
+  width: 40px;
+  height: 40px;
+}
+@media (min-width: 768px) {
+  .nav {
+    display: flex;
+  }
+  .burger {
+    display: none !important;
+  }
+}
+@media (max-width: 420px) {
+  .acts .theme {
+    display: none;
+  }
+}
+#drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+.dtop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--fg);
+}
+#drawer nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 32px;
+}
+#drawer nav a {
+  font-size: 24px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border: 1px solid var(--fg);
+}
+#drawer nav a[aria-current='page'] {
+  background: var(--fg);
+  color: var(--bg);
+}

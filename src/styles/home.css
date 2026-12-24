@@ -1,0 +1,468 @@
+.sec {
+  border-bottom: 2px solid var(--fg);
+}
+#home {
+  position: relative;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--fg) 14%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: 40px 40px;
+}
+.hwrap {
+  position: relative;
+  padding-top: 32px;
+  padding-bottom: 48px;
+}
+.tw {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: var(--fg);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.motion-on .tw {
+  animation: twinkle 2.4s steps(4) infinite;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.08;
+  }
+}
+.hgrid {
+  position: relative;
+  display: grid;
+  gap: 32px;
+}
+.hleft {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.wm.big svg {
+  height: 40px;
+}
+.hleft h1 {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--paper);
+  text-wrap: balance;
+}
+:root[data-theme='light'] .hleft h1 {
+  color: var(--ink);
+}
+.lead {
+  font-size: 17px;
+  line-height: 1.55;
+  max-width: 44ch;
+  color: color-mix(in srgb, var(--paper) 78%, transparent);
+}
+:root[data-theme='light'] .lead {
+  color: var(--ink);
+}
+.try {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 30%, transparent);
+}
+.try .kick {
+  margin-bottom: 12px;
+}
+.demo {
+  position: relative;
+  border: 2px solid var(--sodium);
+  background: var(--ink);
+  color: var(--sodium);
+  box-shadow: 12px 12px 0 var(--green);
+}
+.dhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--sodium);
+  font-size: 14px;
+}
+.dhead b {
+  font-weight: 600;
+}
+.dhead .sep {
+  margin: 0 8px;
+  opacity: 0.6;
+}
+.dhead > span {
+  color: var(--paper);
+}
+.dhead > span b {
+  color: var(--sodium);
+}
+.seg {
+  display: flex;
+}
+.seg button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.seg button + button {
+  border-left: 0;
+}
+.seg button[aria-selected='true'],
+.seg button[aria-checked='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.seg button:not([aria-selected='true']):not([aria-checked='true']):hover {
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+.demo .seg button {
+  border-color: var(--sodium);
+}
+.demo .seg button[aria-selected='true'] {
+  background: var(--sodium);
+  color: var(--ink);
+}
+.dstage {
+  position: relative;
+  aspect-ratio: 5/3;
+  overflow: hidden;
+  cursor: pointer;
+  background: #000;
+}
+#demoCv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+.dock {
+  position: absolute;
+  left: 2.5%;
+  bottom: 5%;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: var(--ink);
+  border: 1px solid var(--sodium);
+}
+.dock i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--sodium);
+  color: var(--sodium);
+}
+.dock i.on {
+  background: var(--green);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.dock i.end {
+  background: var(--coral);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.dstage:not(.time) .dock {
+  display: none;
+}
+.fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fx .ht {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+}
+.fx .ht svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+.fx .ht {
+  animation: floatUp 1400ms steps(12) forwards;
+}
+@keyframes floatUp {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-90px) scale(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-130px) scale(0.95);
+  }
+}
+.fx .flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: flash 340ms steps(5) forwards;
+}
+@keyframes flash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.demo figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--sodium);
+  font-size: 13px;
+  color: var(--paper);
+}
+.demo figcaption .mono {
+  color: var(--sodium);
+  font-size: 12px;
+}
+.joinbar {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  align-items: end;
+  margin-top: 40px;
+  padding: 20px;
+  border: 2px solid var(--ink);
+  box-shadow: 12px 12px 0 var(--green);
+}
+.fld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.combo {
+  display: flex;
+}
+.combo .inp {
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+.combo .inp::placeholder {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.rnd {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 44px;
+  border: 1px solid var(--ink);
+  border-left: 0;
+  background: var(--ink);
+  color: var(--sodium);
+}
+.rnd:hover {
+  background: var(--blue);
+  color: var(--paper);
+}
+.seg.big button {
+  flex: 1;
+  height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.seg.big button[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--sodium);
+}
+.joinbar .go {
+  height: 44px;
+  justify-content: center;
+  gap: 10px;
+}
+.err {
+  margin-top: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--coral);
+  color: var(--ink);
+  padding: 8px 12px;
+  border: 1px solid var(--ink);
+}
+.hnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 20px;
+}
+@media (min-width: 640px) {
+  .joinbar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hleft h1 {
+    font-size: 52px;
+  }
+}
+@media (min-width: 768px) {
+  .wm.big svg {
+    height: 56px;
+  }
+  .hleft h1 {
+    font-size: 64px;
+  }
+  .hwrap {
+    padding-top: 48px;
+    padding-bottom: 64px;
+  }
+  .joinbar {
+    padding: 24px 28px;
+  }
+}
+@media (min-width: 1024px) {
+  .hgrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 56px;
+  }
+  .joinbar {
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+  }
+}
+@media (min-width: 1280px) {
+  .hleft h1 {
+    font-size: 80px;
+  }
+}
+@media (max-width: 480px) {
+  .dhead .seg button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .dock i {
+    width: 24px;
+    height: 24px;
+  }
+  .demo,
+  .joinbar {
+    box-shadow: 8px 8px 0 var(--green);
+  }
+}
+.cards {
+  padding: 48px 0;
+}
+.chead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 24px;
+  margin-bottom: 32px;
+  border-bottom: 2px solid var(--ink);
+}
+.chead h1,
+.chead h2 {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.chead > span {
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+#cards {
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 1024px) {
+  #cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .cards {
+    padding: 64px 0;
+  }
+  .chead h1,
+  .chead h2 {
+    font-size: 36px;
+  }
+}
+.mcard {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  transition: transform 150ms steps(2);
+}
+.mcard:hover {
+  transform: translate(-2px, -2px);
+}
+.mcard .art {
+  position: relative;
+  aspect-ratio: 9/5;
+  border-bottom: 2px solid var(--ink);
+}
+.mcard .art svg {
+  position: absolute;
+  inset: 8% 0;
+  display: block;
+  width: 100%;
+  height: 84%;
+  shape-rendering: crispEdges;
+}
+.mcard .txt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px;
+}
+.mcard .no {
+  font: 600 12px/16px var(--mono);
+  opacity: 0.65;
+}
+.mcard h3 {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.mcard p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  opacity: 0.8;
+}
+.mcard .act {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid rgba(10, 10, 10, 0.2);
+  font-size: 14px;
+  font-weight: 600;
+}
