@@ -6,6 +6,7 @@ import { $ } from '../core/dom.js';
 import { go } from '../core/router.js';
 import { blankPartner, state } from '../core/state.js';
 import { clearChat } from '../nobar/chat.js';
+import { resumeReel, saveReel } from '../nobar/cinema.js';
 import { unloadFile } from '../nobar/local-video.js';
 import { renderStage } from '../nobar/stage.js';
 import { applyBackground } from '../studio/background.js';
@@ -14,7 +15,7 @@ import { setScene } from '../studio/segmenter.js';
 import { paintTime } from '../time/duet-time.js';
 import { startAvatars } from '../time/virtual-camera.js';
 import { placeTiles } from './fullscreen.js';
-import { paintTitle, setWaiting } from './status.js';
+import { paintTitle, setState, waitPartner } from './status.js';
 
 async function startMedia() {
   if (!state.myCam) {
@@ -69,7 +70,9 @@ export function enterRoom(code) {
   $('sceneOn').checked = state.sceneOn;
   applyBackground(state.background);
   showSelf();
-  setWaiting('Connecting…');
+  resumeReel();
+  waitPartner();
+  setState('Connecting…', 'wait');
   configReady.then(() => {
     if (state.roomCode === code) {
       connect(claimRoom);
@@ -118,6 +121,7 @@ export function initRoom() {
     };
   }
   addEventListener('pagehide', () => {
+    saveReel();
     if (state.role === 'host') {
       send({ t: 'end' });
     }

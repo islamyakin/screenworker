@@ -143,6 +143,23 @@ function cinemaTick(now) {
   );
 }
 
+export function saveReel() {
+  try {
+    sessionStorage.reel = JSON.stringify([state.roomCode, state.watch.reel, state.reelTime]);
+  } catch {}
+}
+
+export function resumeReel() {
+  state.reelTime = 0;
+  try {
+    const [code, reel, time] = JSON.parse(sessionStorage.reel);
+    if (code === state.roomCode && REELS[reel] && Number.isFinite(time)) {
+      state.watch.reel = reel;
+      state.reelTime = time;
+    }
+  } catch {}
+}
+
 export function initCinema() {
   $('reelBtn').onclick = () => {
     state.reelTime = 0;
