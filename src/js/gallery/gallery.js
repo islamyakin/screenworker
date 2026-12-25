@@ -23,6 +23,20 @@ export async function savePhoto(blob, kind, caption, couple) {
 
 let objectUrls = [];
 let galleryFilter = 'all';
+let latestSwap = 0;
+
+async function swapPhotos(container, cards) {
+  const swap = ++latestSwap;
+  const current = container.querySelectorAll('img');
+  const pending = cards.map((card, i) => {
+    const img = card.querySelector('img');
+    return current[i]?.naturalWidth ? img.decode().catch(() => {}) : null;
+  });
+  await Promise.all(pending);
+  if (swap === latestSwap) {
+    container.replaceChildren(...cards);
+  }
+}
 
 function photoUrl(p) {
   const u = URL.createObjectURL(p.blob);
@@ -55,8 +69,9 @@ export async function paintWall() {
   $('wallN').textContent = all.length
     ? `${all.length} photo${all.length > 1 ? 's' : ''} saved on this device.`
     : 'No photos yet. Take one in Duet Studio or press Live Photo in Duet Time.';
-  $('wall').replaceChildren(
-    ...all.slice(0, 4).map((p) => {
+  await swapPhotos(
+    $('wall'),
+    all.slice(0, 4).map((p) => {
       const button = document.createElement('button');
       button.className = 'wpic';
       button.innerHTML =
@@ -99,7 +114,7 @@ export async function paintGallery() {
     ? `No ${kindName(galleryFilter)} photos yet`
     : 'No photos yet';
   dropUrls();
-  $('ggrid').replaceChildren(...shown.map(photoCard));
+  await swapPhotos($('ggrid'), shown.map(photoCard));
 }
 
 function photoCard(p) {

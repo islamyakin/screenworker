@@ -1,4 +1,5 @@
 import { route } from './core/router.js';
+import { restoreView, saveView } from './core/refresh.js';
 import { exposeTestHooks } from './test-hooks.js';
 import { initBackground } from './studio/background.js';
 import { initBooth } from './studio/booth.js';
@@ -63,5 +64,7 @@ initLocalVideo();
 initCinema();
 
 route();
+restoreView();
+addEventListener('pagehide', saveView);
 document.documentElement.classList.remove('boot');
 exposeTestHooks();
