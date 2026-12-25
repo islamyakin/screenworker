@@ -30,6 +30,15 @@ export function showUnmute(on) {
   }
 }
 
+let resuming = [];
+
+export const mediaKinds = () => [state.myCam && 'video', state.myMic && 'audio'].filter(Boolean);
+
+export function resumeMedia(kinds) {
+  resuming = kinds;
+  showSelf();
+}
+
 export async function toggleMedia(kind, auto) {
   if (!auto) {
     state.mediaTouched = true;
@@ -105,7 +114,8 @@ export function showSelf() {
   for (const button of document.querySelectorAll('.media')) {
     button.setAttribute(
       'aria-pressed',
-      !!(button.dataset.k === 'audio' ? state.myMic : state.myCam),
+      !!(button.dataset.k === 'audio' ? state.myMic : state.myCam) ||
+        resuming.includes(button.dataset.k),
     );
   }
 }

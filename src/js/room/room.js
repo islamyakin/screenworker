@@ -1,4 +1,4 @@
-import { showSelf, showUnmute, stopMedia, toggleMedia } from '../call/media.js';
+import { resumeMedia, showSelf, showUnmute, stopMedia, toggleMedia } from '../call/media.js';
 import { closePeer } from '../call/peer.js';
 import { claimRoom, closeSocket, configReady, connect, send } from '../call/signaling.js';
 import { ROOM_TABS } from '../config/tabs.js';
@@ -24,6 +24,7 @@ async function startMedia() {
   if (!state.myMic) {
     await toggleMedia('audio', true);
   }
+  resumeMedia([]);
 }
 
 export function onRoomView(v) {

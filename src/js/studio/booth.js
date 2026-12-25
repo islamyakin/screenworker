@@ -13,7 +13,7 @@ let boothDrawnAt = 0;
 
 export const startBooth = () => {
   if (!boothFrame) {
-    boothFrame = requestAnimationFrame(boothTick);
+    boothTick(performance.now());
   }
 };
 
