@@ -160,13 +160,20 @@ const screenAudioBytes = (pg) =>
     'panggung demo menggambar avatar pixel',
   );
   ok((await a.$$('#cards .mcard')).length === 3, 'kartu Duet Time, Duet Studio, dan Nobar tampil');
-  await a.$eval('#demo [data-scene=nobar]', (e) => e.click());
+  ok((await text(a, '#goLbl')) === 'Start Nobar', 'ruang bawaan di form adalah Nobar');
+  await a.$eval('#joinForm [data-room=studio]', (e) => e.click());
+  ok(
+    (await text(a, '#demoName')) === 'Duet Studio' &&
+      (await text(a, '#goLbl')) === 'Start Duet Studio',
+    'pilihan ruang di form mengganti panggung demo',
+  );
+  await a.$eval('#joinForm [data-room=nobar]', (e) => e.click());
   ok(
     (await a.$eval(
       '#joinForm [data-room=nobar]',
       (e) => e.getAttribute('aria-checked') === 'true',
     )) && (await text(a, '#goLbl')) === 'Start Nobar',
-    'tab demo Nobar ikut memilih ruang Nobar di form',
+    'pilihan ruang bisa kembali ke Nobar',
   );
   ok(
     await a.evaluate(

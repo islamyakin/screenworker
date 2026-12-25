@@ -6,15 +6,15 @@ import { pixelPath } from '../pixel/glyphs.js';
 import { motionOn } from '../ui/motion.js';
 
 export const DEMO = {
-  nobar: { name: 'Nobar', cap: 'Share a screen and watch together, with camera and mic.' },
+  nobar: { name: 'Nobar', cap: 'The same film on both screens.' },
   time: {
     name: 'Duet Time',
-    cap: 'Full screen video call like FaceTime, with PiP and Live Photo.',
+    cap: 'Face to face, full screen.',
   },
-  studio: { name: 'Duet Studio', cap: 'Two cameras in one frame on a background you pick.' },
+  studio: { name: 'Duet Studio', cap: 'Two cameras, one picture.' },
 };
 
-export const demo = { scene: 'time', tone: 0, smileUntil: 0, raf: 0, last: 0 };
+export const demo = { scene: 'nobar', smileUntil: 0, raf: 0, last: 0 };
 
 function drawDemo(now) {
   demo.raf = 0;
@@ -33,21 +33,21 @@ function drawDemo(now) {
   }
   const ctx = canvas.getContext('2d');
   const t = (now || performance.now()) / 1000;
-  const smile = performance.now() < demo.smileUntil;
+  const smiling = performance.now() < demo.smileUntil;
   ctx.imageSmoothingEnabled = false;
   if (demo.scene === 'nobar') {
     drawCity(ctx, W, H, t, k);
   } else if (demo.scene === 'studio') {
-    drawStudio(ctx, W, H, t, k, smile);
+    drawStudio(ctx, W, H, t, k, smiling);
   } else {
-    drawAvatar(ctx, 0, 0, W, H, 'b', t, TONES[demo.tone % TONES.length], smile);
+    drawAvatar(ctx, 0, 0, W, H, 'b', t, TONES[0], smiling);
     const pw = W * 0.25;
     const ph = H * 0.33;
     const px = W - pw - W * 0.025;
     const py = H - ph - H * 0.05;
     ctx.fillStyle = '#F3ACF0';
     ctx.fillRect(px - 3 * dpr, py - 3 * dpr, pw + 6 * dpr, ph + 6 * dpr);
-    drawAvatar(ctx, px, py, pw, ph, 'a', t, TONES[(demo.tone + 1) % TONES.length], smile);
+    drawAvatar(ctx, px, py, pw, ph, 'a', t, TONES[1], smiling);
     drawTag(ctx, 'Bob', W * 0.02, H * 0.04, k);
     drawTag(ctx, 'Alice', px + 6 * dpr, py + ph - 32 * k, k);
   }
@@ -68,9 +68,6 @@ function tickDemo(now) {
 
 export function setDemo(scene) {
   demo.scene = scene;
-  for (const button of document.querySelectorAll('[data-scene]')) {
-    button.setAttribute('aria-selected', button.dataset.scene === scene);
-  }
   $('demoName').textContent = DEMO[scene].name;
   $('demoCap').textContent = DEMO[scene].cap;
   $('dstage').classList.toggle('time', scene === 'time');
@@ -105,20 +102,13 @@ function burst(x, y, n = 1) {
   }
 }
 
-function snap() {
-  const f = document.createElement('i');
-  f.className = 'flash';
-  f.addEventListener('animationend', () => f.remove());
-  $('dfx').append(f);
+function smile() {
   demo.smileUntil = performance.now() + 1600;
   redrawDemo();
   setTimeout(redrawDemo, 1650);
 }
 
 export function initDemo() {
-  for (const button of document.querySelectorAll('[data-scene]')) {
-    button.onclick = () => setDemo(button.dataset.scene);
-  }
   $('dstage').onclick = (event) => {
     const r = $('dstage').getBoundingClientRect();
     burst(
@@ -126,21 +116,8 @@ export function initDemo() {
       ((event.clientY - r.top) / r.height) * 100,
       3,
     );
-  };
-  $('dLove').onclick = () => burst(30 + Math.random() * 40, 70, 6);
-  $('dSnap').onclick = snap;
-  $('dScene').onclick = () => {
-    demo.tone++;
-    redrawDemo();
+    smile();
   };
   new ResizeObserver(() => redrawDemo()).observe($('demoCv'));
-  for (let i = 0; i < 14; i++) {
-    const el = document.createElement('i');
-    el.className = 'tw';
-    el.style.left = ((i * 37) % 97) + '%';
-    el.style.top = ((i * 61) % 89) + '%';
-    el.style.animationDelay = (i % 7) * 0.35 + 's';
-    $('hwrap').prepend(el);
-  }
-  setDemo('time');
+  setDemo('nobar');
 }

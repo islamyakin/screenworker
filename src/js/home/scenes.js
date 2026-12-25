@@ -1,4 +1,3 @@
-import { demo } from './demo.js';
 import { TONES, drawAvatar } from '../pixel/avatar.js';
 import { glyphCells } from '../pixel/glyphs.js';
 
@@ -29,8 +28,8 @@ export function drawCity(ctx, W, H, t, k) {
     }
   }
   ctx.fillStyle = '#F3ACF0';
-  const mx = W * 0.72;
-  const my = H * 0.24;
+  const mx = Math.round(W * 0.72);
+  const my = Math.round(H * 0.24);
   const mr = Math.round((H * 0.09) / u) * u;
   for (let yy = -mr; yy <= mr; yy += u) {
     for (let xx = -mr; xx <= mr; xx += u) {
@@ -60,7 +59,7 @@ export function drawCity(ctx, W, H, t, k) {
     ctx.fillStyle = i % 3 === 1 ? '#FFFFFF' : '#F3ACF0';
     for (let wy = y + u * 2; wy < ground - u * 2; wy += u * 4) {
       for (let wx = x + u * 2; wx < x + w - u * 2; wx += u * 3) {
-        if ((wx + wy + i) % 7) {
+        if ((Math.round((wx - x) / u) * 5 + Math.round((wy - y) / u) * 3 + i) % 11) {
           ctx.fillRect(wx, wy, u * 1.4, u * 1.4);
         }
       }
@@ -73,9 +72,9 @@ export function drawCity(ctx, W, H, t, k) {
   const tw = W * 0.2;
   const th = tw * 0.8;
   const ty = H - th - H * 0.05;
-  drawAvatar(ctx, W - tw * 2 - W * 0.05, ty, tw, th, 'b', t, TONES[demo.tone % TONES.length]);
-  drawAvatar(ctx, W - tw - W * 0.03, ty, tw, th, 'a', t, TONES[(demo.tone + 1) % TONES.length]);
-  drawTag(ctx, 'Rooftop night · 01', W * 0.03, H - 26 * k - H * 0.06, k);
+  drawAvatar(ctx, W - tw * 2 - W * 0.05, ty, tw, th, 'b', t, TONES[0]);
+  drawAvatar(ctx, W - tw - W * 0.03, ty, tw, th, 'a', t, TONES[1]);
+  drawTag(ctx, 'Rooftop night', W * 0.03, H - 26 * k - H * 0.06, k);
 }
 
 export function drawStudio(ctx, W, H, t, k, smile) {
@@ -99,28 +98,8 @@ export function drawStudio(ctx, W, H, t, k, smile) {
   const pw = (fw - fw * 0.1) / 2;
   const ph = fh * 0.62;
   const py = fy + fh * 0.2;
-  drawAvatar(
-    ctx,
-    fx + fw * 0.04,
-    py,
-    pw - fw * 0.01,
-    ph,
-    'b',
-    t,
-    TONES[demo.tone % TONES.length],
-    smile,
-  );
-  drawAvatar(
-    ctx,
-    fx + fw * 0.05 + pw,
-    py,
-    pw - fw * 0.01,
-    ph,
-    'a',
-    t,
-    TONES[(demo.tone + 1) % TONES.length],
-    smile,
-  );
+  drawAvatar(ctx, fx + fw * 0.04, py, pw - fw * 0.01, ph, 'b', t, TONES[0], smile);
+  drawAvatar(ctx, fx + fw * 0.05 + pw, py, pw - fw * 0.01, ph, 'a', t, TONES[1], smile);
   ctx.fillStyle = '#0A0A0A';
   ctx.font = `600 ${Math.round(12 * k)}px "JetBrains Mono",ui-monospace,monospace`;
   ctx.textBaseline = 'alphabetic';

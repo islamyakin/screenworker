@@ -2,7 +2,7 @@ import { $ } from '../core/dom.js';
 import { ROOM_RE, newRoomId, parseCode } from '../core/ids.js';
 import { go } from '../core/router.js';
 import { store } from '../core/storage.js';
-import { DEMO, demo, setDemo } from './demo.js';
+import { DEMO, setDemo } from './demo.js';
 
 function joinFromHome(v) {
   const code = parseCode($('code').value);
@@ -14,7 +14,7 @@ function joinFromHome(v) {
   }
 }
 
-let roomPick = 'time';
+let roomPick = 'nobar';
 
 export function setRoomPick(v) {
   roomPick = v;
@@ -33,12 +33,7 @@ export function initJoinForm() {
     $('homeErr').hidden = true;
   };
   for (const button of document.querySelectorAll('[data-room]')) {
-    button.onclick = () => {
-      setRoomPick(button.dataset.room);
-      if (demo.scene !== button.dataset.room) {
-        setDemo(button.dataset.room);
-      }
-    };
+    button.onclick = () => setDemo(button.dataset.room);
   }
   $('joinForm').onsubmit = (event) => {
     event.preventDefault();
