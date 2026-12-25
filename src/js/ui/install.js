@@ -6,6 +6,16 @@ const isIos =
   /iP(hone|ad|od)/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+export function resumeInstall(wasShown) {
+  if (!wasShown) {
+    return;
+  }
+  $('installRow').hidden = false;
+  setTimeout(() => {
+    $('installRow').hidden = !installEvent;
+  }, 5000);
+}
+
 export function initInstall() {
   addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
@@ -16,6 +26,9 @@ export function initInstall() {
     $('installRow').hidden = true;
   });
   $('installBtn').onclick = async () => {
+    if (!installEvent) {
+      return;
+    }
     installEvent.prompt();
     await installEvent.userChoice;
     installEvent = null;

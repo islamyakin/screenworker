@@ -1,5 +1,6 @@
 import { $ } from './dom.js';
 import { thumbnail } from './thumbnail.js';
+import { resumeInstall } from '../ui/install.js';
 import { resumePrint, savePrint } from '../studio/shoot.js';
 
 const LATE_CONTENT = ['wall', 'wallN', 'ggrid', 'gcount', 'gemptyT'];
@@ -26,6 +27,7 @@ export function saveView() {
       url: location.href,
       top: scrollY,
       emptyHidden: $('gempty').hidden,
+      installShown: !$('installRow').hidden,
       print: savePrint(),
       html: LATE_CONTENT.map(snapshot),
     });
@@ -46,6 +48,7 @@ export function restoreView() {
       $(id).innerHTML = saved.html[i];
     });
     $('gempty').hidden = saved.emptyHidden;
+    resumeInstall(saved.installShown);
     resumePrint(saved.print);
     scrollTo(0, saved.top);
   } catch {}
