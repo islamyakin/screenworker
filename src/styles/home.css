@@ -29,7 +29,7 @@
 .lead {
   font-size: 17px;
   line-height: 1.55;
-  max-width: 46ch;
+  max-width: 27em;
   color: color-mix(in srgb, var(--paper) 80%, transparent);
 }
 :root[data-theme='light'] .lead {
@@ -382,7 +382,7 @@
     grid-column: 3;
     align-self: center;
     font-size: 17px;
-    max-width: 44ch;
+    max-width: 26em;
   }
   .mcard .arrow {
     grid-area: 1 / 4;

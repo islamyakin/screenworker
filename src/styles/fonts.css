@@ -1,0 +1,72 @@
+@font-face {
+  font-family: 'Kino Arial';
+  font-weight: 400;
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 96.06%;
+  ascent-override: 100.87%;
+  descent-override: 25.09%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Kino Arial';
+  font-weight: 500;
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 98.12%;
+  ascent-override: 98.76%;
+  descent-override: 24.56%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Kino Arial';
+  font-weight: 600;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 93.72%;
+  ascent-override: 103.39%;
+  descent-override: 25.71%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Kino Arial';
+  font-weight: 700;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 95.65%;
+  ascent-override: 101.31%;
+  descent-override: 25.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Kino Roboto';
+  font-weight: 400;
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 96.62%;
+  ascent-override: 100.29%;
+  descent-override: 24.94%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Kino Roboto';
+  font-weight: 500;
+  src: local('Roboto Medium'), local('Roboto-Medium');
+  size-adjust: 97.93%;
+  ascent-override: 98.95%;
+  descent-override: 24.61%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Kino Roboto';
+  font-weight: 600;
+  src: local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 99.67%;
+  ascent-override: 97.22%;
+  descent-override: 24.18%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Kino Roboto';
+  font-weight: 700;
+  src: local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 101.39%;
+  ascent-override: 95.57%;
+  descent-override: 23.77%;
+  line-gap-override: 0%;
+}

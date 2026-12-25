@@ -8,7 +8,9 @@
   --lav: #a98bf7;
   --coral: #ff5a5a;
   --mint: #22c98a;
-  --sans: 'Inter Tight', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+  --sans:
+    'Inter Tight', 'Kino Arial', 'Kino Roboto', 'Helvetica Neue', Helvetica, Arial, system-ui,
+    sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
   --bg: var(--sodium);
   --fg: var(--ink);
