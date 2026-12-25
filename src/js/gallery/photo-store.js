@@ -15,5 +15,7 @@ export async function openPhotoStore(mode) {
   return (await database).transaction('photos', mode).objectStore('photos');
 }
 
+export const getPhoto = async (id) => idbResult((await openPhotoStore('readonly')).get(id));
+
 export const listPhotos = async () =>
   (await idbResult((await openPhotoStore('readonly')).getAll())).reverse();

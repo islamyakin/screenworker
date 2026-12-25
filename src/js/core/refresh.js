@@ -1,19 +1,13 @@
 import { $ } from './dom.js';
+import { thumbnail } from './thumbnail.js';
+import { resumePrint, savePrint } from '../studio/shoot.js';
 
 const LATE_CONTENT = ['wall', 'wallN', 'ggrid', 'gcount', 'gemptyT'];
 
-function thumbnail(img) {
-  const { width, height, top, bottom } = img.getBoundingClientRect();
-  if (!width || !img.naturalWidth || bottom < 0 || top > innerHeight) {
-    return '';
-  }
-  const scale = Math.min(1, (2 * Math.max(img.offsetWidth, 1)) / img.naturalWidth);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(img.naturalWidth * scale);
-  canvas.height = Math.round(img.naturalHeight * scale);
-  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-  return height ? canvas.toDataURL('image/jpeg', 0.85) : '';
-}
+const isOnScreen = (element) => {
+  const { top, bottom } = element.getBoundingClientRect();
+  return bottom > 0 && top < innerHeight;
+};
 
 function snapshot(id) {
   const element = $(id);
@@ -21,7 +15,7 @@ function snapshot(id) {
   const originals = element.querySelectorAll('img');
   copy.querySelectorAll('img').forEach((img, i) => {
     img.decoding = 'sync';
-    img.src = thumbnail(originals[i]);
+    img.src = isOnScreen(originals[i]) ? thumbnail(originals[i]) : '';
   });
   return copy.innerHTML;
 }
@@ -32,6 +26,7 @@ export function saveView() {
       url: location.href,
       top: scrollY,
       emptyHidden: $('gempty').hidden,
+      print: savePrint(),
       html: LATE_CONTENT.map(snapshot),
     });
   } catch {
@@ -51,6 +46,7 @@ export function restoreView() {
       $(id).innerHTML = saved.html[i];
     });
     $('gempty').hidden = saved.emptyHidden;
+    resumePrint(saved.print);
     scrollTo(0, saved.top);
   } catch {}
 }

@@ -70,8 +70,11 @@ export function setScene(on) {
     $('sceneNote').textContent = '';
     return;
   }
-  $('sceneNote').textContent = 'Loading (about 4 MB, first time only)…';
+  const slowNote = setTimeout(() => {
+    $('sceneNote').textContent = 'Loading (about 4 MB, first time only)…';
+  }, 1500);
   loadSegmenter()
+    .finally(() => clearTimeout(slowNote))
     .then(() => {
       $('sceneNote').textContent = '';
       startBooth();

@@ -3,10 +3,14 @@ import { $ } from '../core/dom.js';
 import { wait } from '../core/format.js';
 import { coupleName } from '../core/profile.js';
 import { state } from '../core/state.js';
-import { savePhoto } from '../gallery/gallery.js';
+import { thumbnail } from '../core/thumbnail.js';
+import { photoFile, savePhoto } from '../gallery/gallery.js';
+import { getPhoto } from '../gallery/photo-store.js';
 import { paintBooth } from './booth.js';
 import { drawSlot, frameSpec, persons, renderPrint } from './print.js';
 import { beep, flashIn, shutter } from '../ui/effects.js';
+
+let printId = 0;
 
 function showCount(n, pose) {
   $('count').hidden = !n;
@@ -82,19 +86,50 @@ function finishPrint(frozen) {
   const kind = state.booth.layout;
   const couple = coupleName();
   renderPrint(c, frozen);
-  c.toBlob(async (b) => {
-    URL.revokeObjectURL($('printDl').href);
-    const url = URL.createObjectURL(b);
-    $('printImg').src = url;
-    $('printImg').alt = 'Duet Studio print: ' + cap;
-    $('printImg').hidden = $('printDl').hidden = false;
-    $('printEmpty').hidden = true;
-    $('printDl').href = url;
-    $('printDl').download =
-      `kino-duet-${kind}-${now.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-    $('printWhen').textContent = now.toTimeString().slice(0, 5);
-    $('printSaved').hidden = !(await savePhoto(b, kind, cap, couple));
+  c.toBlob(async (blob) => {
+    linkPrint(blob, { id: now.getTime(), kind });
+    showPrint('Duet Studio print: ' + cap, now.toTimeString().slice(0, 5));
+    printId = await savePhoto(blob, kind, cap, couple);
+    $('printSaved').hidden = !printId;
   }, 'image/png');
+}
+
+function linkPrint(blob, photo) {
+  URL.revokeObjectURL($('printDl').href);
+  const url = URL.createObjectURL(blob);
+  $('printImg').src = url;
+  $('printDl').href = url;
+  $('printDl').download = photoFile(photo);
+}
+
+function showPrint(alt, when) {
+  $('printImg').alt = alt;
+  $('printImg').hidden = $('printDl').hidden = false;
+  $('printEmpty').hidden = true;
+  $('printWhen').textContent = when;
+}
+
+export const savePrint = () =>
+  printId && {
+    id: printId,
+    alt: $('printImg').alt,
+    when: $('printWhen').textContent,
+    image: thumbnail($('printImg')),
+  };
+
+export async function resumePrint(print) {
+  if (!print) {
+    return;
+  }
+  printId = print.id;
+  $('printImg').decoding = 'sync';
+  $('printImg').src = print.image;
+  $('printSaved').hidden = false;
+  showPrint(print.alt, print.when);
+  const photo = await getPhoto(print.id).catch(() => null);
+  if (photo && printId === print.id) {
+    linkPrint(photo.blob, photo);
+  }
 }
 
 export function initShoot() {

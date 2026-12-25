@@ -5,12 +5,11 @@ import { state } from '../core/state.js';
 import { idbResult, listPhotos, openPhotoStore } from './photo-store.js';
 
 export async function savePhoto(blob, kind, caption, couple) {
+  const id = Date.now();
   try {
-    await idbResult(
-      (await openPhotoStore('readwrite')).add({ id: Date.now(), blob, kind, caption, couple }),
-    );
+    await idbResult((await openPhotoStore('readwrite')).add({ id, blob, kind, caption, couple }));
   } catch {
-    return false;
+    return 0;
   }
   if (state.view === 'home') {
     paintWall();
@@ -18,7 +17,7 @@ export async function savePhoto(blob, kind, caption, couple) {
   if (state.view === 'gallery') {
     paintGallery();
   }
-  return true;
+  return id;
 }
 
 let objectUrls = [];
@@ -54,7 +53,7 @@ const kindName = (k) => (k === 'live' ? 'Live Photo' : LAYOUTS[k]?.[0] || 'Photo
 const photoMeta = (p) =>
   `${p.couple} · ${kindName(p.kind)} · ${new Date(p.id).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
 
-const photoFile = (p) =>
+export const photoFile = (p) =>
   `kino-${p.kind}-${new Date(p.id).toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
 
 const TRASH =
