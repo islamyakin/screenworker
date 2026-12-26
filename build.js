@@ -10,6 +10,8 @@ const OUT = path.join(__dirname, 'dist');
 const FILES = [
   'sw.js',
   'manifest.webmanifest',
+  'favicon.svg',
+  'favicon-32.png',
   'icon.svg',
   'icon-192.png',
   'icon-512.png',

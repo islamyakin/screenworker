@@ -226,7 +226,7 @@ Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `
 
 ### PWA
 
-- Bisa di-install di desktop, tablet, dan HP. Manifest `display: standalone` tanpa `orientation`. Ikon dibuat dari `src/icon.svg` lalu dirender ke PNG 192/512, maskable 512, dan apple-touch-icon 180. Kalau ikon diubah, render ulang PNG-nya.
+- Bisa di-install di desktop, tablet, dan HP. Manifest `display: standalone` tanpa `orientation`. Ikon aplikasi bergaya pixel (layar berisi hati dan dua orang) dibuat dari `src/icon.svg` lalu dirender ke PNG 192/512, maskable 512, dan apple-touch-icon 180. Favicon (`favicon.svg`, `favicon-32.png` untuk Safari) hanya layar dan hati, karena dua orangnya tidak terbaca di 16 px. Kalau ikon diubah, render ulang PNG-nya dan naikkan `?v=` di manifest dan `index.html`, supaya aplikasi yang sudah terpasang ikut berganti.
 - Tombol Install app di form beranda muncul lewat `beforeinstallprompt`. iPhone/iPad tidak punya event itu, jadi muncul petunjuk Share lalu Add to Home Screen.
 - `sw.js` network-first, hanya untuk navigasi, dengan satu kunci cache `/` (`pages-v2`, cache lama dihapus saat activate). Halaman selalu diambil dari jaringan dulu supaya tidak ada versi lama yang nyangkut setelah deploy. Cache cuma dipakai saat offline.
 
