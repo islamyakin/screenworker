@@ -126,7 +126,8 @@ function tuneEncoding(params, slot, track) {
   const encoding = params.encodings[0];
   const preset = PRESETS[sendTier()];
   const sharing = !!state.screenStream || state.partner.share;
-  const priority = slot === CAMERA_SLOT && sharing ? 'very-low' : 'high';
+  const priority =
+    slot === SCREEN_SLOT ? 'medium' : slot === CAMERA_SLOT && sharing ? 'very-low' : 'high';
   encoding.priority = priority;
   encoding.networkPriority = priority;
   if (slot === SCREEN_SLOT) {

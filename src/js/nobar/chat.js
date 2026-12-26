@@ -5,7 +5,7 @@ import { state } from '../core/state.js';
 
 let chatCount = 0;
 
-export function addChat(text, mine, sys) {
+export function addChat(text, mine, sys, saved = {}) {
   const el = document.createElement('div');
   const p = document.createElement('p');
   el.className = 'cmsg' + (mine ? ' mine' : '') + (sys ? ' sys' : '');
@@ -14,8 +14,8 @@ export function addChat(text, mine, sys) {
     const n = document.createElement('b');
     const t = document.createElement('span');
     h.className = 'cm';
-    n.textContent = mine ? myName() || 'You' : state.partner.name || 'Partner';
-    t.textContent = new Date().toTimeString().slice(0, 5);
+    n.textContent = saved.name || (mine ? myName() || 'You' : state.partner.name || 'Partner');
+    t.textContent = saved.time || new Date().toTimeString().slice(0, 5);
     h.append(n, t);
     el.append(h);
     chatCount++;
@@ -30,6 +30,20 @@ export function addChat(text, mine, sys) {
   }
   list.scrollTop = list.scrollHeight;
   $('chatN').textContent = chatCount + (chatCount === 1 ? ' message' : ' messages');
+}
+
+export const listChat = () =>
+  [...$('clist').querySelectorAll('.cmsg:not(.sys)')].map((el) => ({
+    text: el.querySelector('p').textContent,
+    mine: el.classList.contains('mine'),
+    name: el.querySelector('b').textContent,
+    time: el.querySelector('span').textContent,
+  }));
+
+export function restoreChat(messages) {
+  for (const message of messages) {
+    addChat(message.text, message.mine, false, message);
+  }
 }
 
 export function clearChat() {

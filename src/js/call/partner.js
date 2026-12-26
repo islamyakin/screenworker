@@ -9,6 +9,8 @@ import { renderStage } from '../nobar/stage.js';
 import { paintTitle } from '../room/status.js';
 import { paintTime } from '../time/duet-time.js';
 
+const CALL_GAP_MS = 60e3;
+
 export const myStatus = () => ({
   cam: !!state.myCam,
   mic: !!state.myMic,
@@ -50,9 +52,11 @@ export function paintPartner() {
   }
   $('nYou').classList.toggle('off', !(live && state.partner.cam));
   if (live && !state.callStart) {
-    state.callStart = Date.now();
+    const { start, at } = state.lastCall || {};
+    state.callStart = Date.now() - at < CALL_GAP_MS ? start : Date.now();
   }
-  if (!live) {
+  if (!live && state.callStart) {
+    state.lastCall = { start: state.callStart, at: Date.now() };
     state.callStart = 0;
   }
   paintTitle();

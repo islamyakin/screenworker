@@ -1,7 +1,5 @@
 import { $ } from './dom.js';
 import { thumbnail } from './thumbnail.js';
-import { state } from './state.js';
-import { mediaKinds, resumeMedia } from '../call/media.js';
 import { resumeInstall } from '../ui/install.js';
 import { resumePrint, savePrint } from '../studio/shoot.js';
 
@@ -30,7 +28,6 @@ export function saveView() {
       top: scrollY,
       emptyHidden: $('gempty').hidden,
       installShown: !$('installRow').hidden,
-      media: mediaKinds(),
       print: savePrint(),
       html: LATE_CONTENT.map(snapshot),
     });
@@ -52,9 +49,6 @@ export function restoreView() {
     });
     $('gempty').hidden = saved.emptyHidden;
     resumeInstall(saved.installShown);
-    if (state.roomCode && state.view !== 'nobar') {
-      resumeMedia(saved.media);
-    }
     resumePrint(saved.print);
     scrollTo(0, saved.top);
   } catch {}

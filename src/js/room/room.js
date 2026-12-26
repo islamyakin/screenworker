@@ -6,7 +6,6 @@ import { $ } from '../core/dom.js';
 import { go } from '../core/router.js';
 import { blankPartner, state } from '../core/state.js';
 import { clearChat } from '../nobar/chat.js';
-import { resumeReel, saveReel } from '../nobar/cinema.js';
 import { unloadFile } from '../nobar/local-video.js';
 import { renderStage } from '../nobar/stage.js';
 import { applyBackground } from '../studio/background.js';
@@ -15,17 +14,19 @@ import { setScene } from '../studio/segmenter.js';
 import { paintTime } from '../time/duet-time.js';
 import { startAvatars } from '../time/virtual-camera.js';
 import { placeTiles } from './fullscreen.js';
+import { resumeSession, saveSession } from './session.js';
 import { paintTitle, setState, setWaiting, waitPartner } from './status.js';
 
 const SLOW_JOIN_MS = 2000;
 
-async function startMedia() {
-  if (!state.myCam) {
-    await toggleMedia('video', true);
+async function startMedia(kinds) {
+  state.mediaPending = kinds;
+  for (const kind of kinds) {
+    if (!(kind === 'audio' ? state.myMic : state.myCam)) {
+      await toggleMedia(kind, true);
+    }
   }
-  if (!state.myMic) {
-    await toggleMedia('audio', true);
-  }
+  state.mediaPending = [];
   resumeMedia([]);
 }
 
@@ -52,7 +53,7 @@ export function onRoomView(v) {
   }
   if (v !== 'nobar' && !state.mediaTouched) {
     state.mediaTouched = true;
-    startMedia();
+    startMedia(['video', 'audio']);
   }
   if (v === 'time') {
     paintTime();
@@ -73,8 +74,13 @@ export function enterRoom(code) {
   $('sceneOn').checked = state.sceneOn;
   applyBackground(state.background);
   showSelf();
-  resumeReel();
+  state.reelTime = 0;
+  const kinds = resumeSession();
+  resumeMedia(kinds);
   waitPartner();
+  if (kinds.length) {
+    startMedia(kinds);
+  }
   setState('Connecting…', 'wait');
   setTimeout(() => {
     if (state.roomCode === code && !state.role) {
@@ -116,6 +122,9 @@ export function leaveRoom() {
     $(id).srcObject = null;
   }
   state.callStart = 0;
+  state.lastCall = null;
+  state.wasSharing = false;
+  state.mediaPending = [];
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(() => {});
   }
@@ -129,7 +138,7 @@ export function initRoom() {
     };
   }
   addEventListener('pagehide', () => {
-    saveReel();
+    saveSession();
     if (state.role === 'host') {
       send({ t: 'end' });
     }

@@ -37,6 +37,7 @@ export async function shareFile(f) {
     vt.contentHint = 'motion';
   }
   state.screenStream = s;
+  state.wasSharing = false;
   state.lagHistory = [];
   shareChanged();
 }

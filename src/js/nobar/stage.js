@@ -64,7 +64,11 @@ export function renderStage() {
   const button = $('shareBtn');
   button.classList.toggle('coral', !!state.screenStream);
   button.classList.toggle('blue', !state.screenStream);
-  button.lastChild.textContent = state.screenStream ? 'Stop sharing' : 'Share screen';
+  button.lastChild.textContent = state.screenStream
+    ? 'Stop sharing'
+    : state.wasSharing
+      ? 'Share again'
+      : 'Share screen';
   paintTime();
   if (!state.screenStream && !(live && state.partner.share)) {
     $('stat').textContent = 'Quality ▾';

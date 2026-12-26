@@ -32,7 +32,10 @@ export function showUnmute(on) {
 
 let resuming = [];
 
-export const mediaKinds = () => [state.myCam && 'video', state.myMic && 'audio'].filter(Boolean);
+export const mediaKinds = () =>
+  ['video', 'audio'].filter(
+    (kind) => (kind === 'audio' ? state.myMic : state.myCam) || state.mediaPending.includes(kind),
+  );
 
 export function resumeMedia(kinds) {
   resuming = kinds;

@@ -1,3 +1,4 @@
+import { cleanMic } from './noise-cancel.js';
 import { attach, getTransceiver, isLive } from './peer.js';
 import { voiceMeterMain } from './voice-meter.js';
 import { MIC_SLOT } from '../config/media.js';
@@ -115,6 +116,7 @@ function applyPlayers() {
 
 export function applyMix() {
   $('sound').volume = state.mix.partner;
+  $('filmSound').volume = state.mix.film;
   applyPlayers();
   if (!graph) {
     return;
@@ -125,10 +127,14 @@ export function applyMix() {
 }
 
 export async function reviveMixer() {
-  if (isRunning() || !(await startMixer())) {
+  if (!graph || isRunning() || !(await startMixer())) {
     return;
   }
-  state.outgoingMic = await mixMic(micTrack);
+  const track = state.myMic;
+  const mixed = await mixMic(await cleanMic(track));
+  if (state.myMic === track) {
+    state.outgoingMic = mixed;
+  }
   state.outgoingFilm = await mixFilm(state.screenStream);
   if (state.pc) {
     await attach(state.pc);

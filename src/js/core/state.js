@@ -36,6 +36,8 @@ export const state = {
   myCam: null,
   screenStream: null,
   mediaTouched: false,
+  mediaPending: [],
+  wasSharing: false,
   waitText: '',
   outgoingMic: null,
   outgoingFilm: null,
@@ -66,4 +68,5 @@ export const state = {
   mix: cleanMix(savedJson('mix')),
   activeTab: ROOM_TABS.nobar,
   callStart: 0,
+  lastCall: null,
 };

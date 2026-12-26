@@ -47,6 +47,7 @@ export async function startShare() {
     }
   });
   state.screenStream = s;
+  state.wasSharing = false;
   state.lagHistory = [];
   shareChanged();
 }

@@ -6,12 +6,18 @@ import { placeTiles, showBar } from '../room/fullscreen.js';
 
 const SLIDERS = { film: 'mixFilm', mic: 'mixMic', partner: 'mixPartner' };
 
+let canSetVolume = true;
+
 export function paintVolume() {
   const partnerShares = state.partner.share && !state.screenStream;
-  $('mixFilm').disabled = $('mixDuck').disabled = partnerShares;
-  $('mixNote').textContent = partnerShares
-    ? `${state.partner.name || 'Your partner'} is sharing, so they set the film volume.`
-    : 'When you share, this sets the film volume for both of you.';
+  const name = state.partner.name || 'Your partner';
+  $('mixFilm').disabled = partnerShares && !canSetVolume;
+  $('mixDuck').disabled = partnerShares;
+  $('mixNote').textContent = !partnerShares
+    ? 'When you share, this sets the film volume for both of you.'
+    : canSetVolume
+      ? `Film changes the volume for you only. ${name} is sharing, so they choose if it lowers while you talk.`
+      : 'Use the volume buttons on this device to change the film volume.';
 }
 
 function changeMix(change) {
@@ -44,6 +50,11 @@ export function initVolume() {
     $('mixBtn').setAttribute('aria-expanded', !$('mix').hidden);
     placeTiles();
   };
+  addEventListener('pointerdown', reviveMixer);
+  addEventListener('keydown', reviveMixer);
   applyMix();
-  $('mixPartner').disabled = Math.abs($('sound').volume - state.mix.partner) > 0.01;
+  const probe = new Audio();
+  probe.volume = 0.5;
+  canSetVolume = probe.volume === 0.5;
+  $('mixPartner').disabled = !canSetVolume;
 }
