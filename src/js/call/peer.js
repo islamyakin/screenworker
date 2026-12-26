@@ -8,6 +8,7 @@ import {
   CAMERA_BPS,
   CAMERA_SHARING_BPS,
   CAMERA_SLOT,
+  CAPTURE_MAX_HEIGHT,
   MIC_BPS,
   MIC_SLOT,
   PRESETS,
@@ -169,7 +170,9 @@ export async function applyParams(peer = state.pc) {
   const screenTrack = state.screenStream && state.screenStream.getVideoTracks()[0];
   if (screenTrack) {
     const max = PRESETS[sendTier()].fps;
-    screenTrack.applyConstraints({ frameRate: { max } }).catch(() => {});
+    screenTrack
+      .applyConstraints({ frameRate: { max }, height: { max: CAPTURE_MAX_HEIGHT } })
+      .catch(() => {});
   }
   for (const [slot, { sender }] of peer.getTransceivers().entries()) {
     const params = sender.track && sender.getParameters();

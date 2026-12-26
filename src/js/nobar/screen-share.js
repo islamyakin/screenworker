@@ -2,6 +2,7 @@ import { mixFilm, startMixer } from '../call/mixer.js';
 import { myStatus } from '../call/partner.js';
 import { attach } from '../call/peer.js';
 import { signalPartner } from '../call/signaling.js';
+import { CAPTURE_MAX_HEIGHT } from '../config/media.js';
 import { $ } from '../core/dom.js';
 import { state } from '../core/state.js';
 import { unloadFile } from './local-video.js';
@@ -14,7 +15,11 @@ export async function startShare() {
   const suppressLocalAudioPlayback = await startMixer();
   try {
     s = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { max: 60 }, height: { max: 1080 }, displaySurface: 'browser' },
+      video: {
+        frameRate: { max: 60 },
+        height: { max: CAPTURE_MAX_HEIGHT },
+        displaySurface: 'browser',
+      },
       audio: {
         echoCancellation: false,
         noiseSuppression: false,

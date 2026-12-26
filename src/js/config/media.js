@@ -11,6 +11,7 @@ export const MIC_BPS = 48000;
 export const CAMERA_BPS = 600e3;
 export const CAMERA_SHARING_BPS = 150e3;
 export const SCREEN_AUDIO_BPS = 96000;
+export const CAPTURE_MAX_HEIGHT = 1080;
 export const START_KBPS_MAX = 1500;
 export const MIC_SLOT = 0;
 export const CAMERA_SLOT = 1;
