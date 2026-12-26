@@ -207,6 +207,33 @@
 .rv.immersive #noShare {
   display: none;
 }
+.mix {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px;
+  background: #141414;
+  border: 1px solid var(--sodium);
+  font-size: 14px;
+}
+.mix[hidden] {
+  display: none;
+}
+.mix input[type='range'] {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--sodium);
+}
+.mix input:disabled {
+  opacity: 0.4;
+}
+.mix .chk,
+.mix .note {
+  grid-column: 1 / -1;
+}
 #nbar .pri {
   height: 44px;
 }

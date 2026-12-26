@@ -1,8 +1,10 @@
+import { listenPartner } from '../call/mixer.js';
 import { getTransceiver, isLive } from '../call/peer.js';
 import { SCREEN_SLOT } from '../config/media.js';
 import { $ } from '../core/dom.js';
 import { state } from '../core/state.js';
 import { startCinema } from './cinema.js';
+import { paintVolume } from './volume.js';
 import { ytLoad, ytUnload } from './youtube.js';
 import { paintTime } from '../time/duet-time.js';
 
@@ -53,6 +55,8 @@ export function renderStage() {
   $('reelPlay').hidden = state.stageMode !== 'cinema';
   $('reelPlay').lastChild.textContent = state.watch.playing ? 'Pause' : 'Play';
   startCinema();
+  listenPartner();
+  paintVolume();
   $('sstate').textContent = label;
   $('sdot').className = 'dot ' + dot;
   $('smsg').textContent = state.waitText;

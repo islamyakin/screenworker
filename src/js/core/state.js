@@ -1,7 +1,15 @@
 import { TIERS } from '../config/media.js';
 import { ROOM_TABS } from '../config/tabs.js';
 import { store } from './storage.js';
-import { cleanBooth, isBackground } from './validate.js';
+import { cleanBooth, cleanMix, isBackground } from './validate.js';
+
+const savedJson = (key) => {
+  try {
+    return JSON.parse(store.get(key, ''));
+  } catch {
+    return null;
+  }
+};
 
 export const blankPartner = () => ({
   cam: false,
@@ -29,7 +37,9 @@ export const state = {
   mediaTouched: false,
   waitText: '',
   outgoingMic: null,
+  outgoingFilm: null,
   noiseChain: null,
+  talking: false,
   partner: blankPartner(),
   background: isBackground(store.get('dbg')) ? store.get('dbg') : 'night',
   sendLimit: TIERS.includes(store.get('q')) ? store.get('q') : 'normal',
@@ -51,15 +61,8 @@ export const state = {
   shots: null,
   shooting: false,
   mirrored: true,
-  booth: cleanBooth(
-    (() => {
-      try {
-        return JSON.parse(store.get('booth', ''));
-      } catch {
-        return null;
-      }
-    })(),
-  ),
+  booth: cleanBooth(savedJson('booth')),
+  mix: cleanMix(savedJson('mix')),
   activeTab: ROOM_TABS.nobar,
   callStart: 0,
 };

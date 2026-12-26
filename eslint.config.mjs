@@ -20,6 +20,10 @@ export default [
     rules: { 'max-lines': ['error', { max: 300, skipBlankLines: true }] },
   },
   {
+    files: ['src/js/call/voice-meter.js'],
+    languageOptions: { globals: globals.audioWorklet },
+  },
+  {
     files: ['src/sw.js'],
     languageOptions: { sourceType: 'script', globals: globals.serviceworker },
   },

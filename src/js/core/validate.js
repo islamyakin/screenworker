@@ -19,6 +19,18 @@ export const isSenderStats = (h) =>
 export const isBackground = (v) =>
   typeof v === 'string' && (has(BACKGROUNDS, v) || (v.length < 250e3 && IMG_RE.test(v)));
 
+const cleanLevel = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
+
+export function cleanMix(o) {
+  o = o && typeof o === 'object' ? o : {};
+  return {
+    film: cleanLevel(o.film),
+    mic: cleanLevel(o.mic),
+    partner: cleanLevel(o.partner),
+    duck: o.duck !== false,
+  };
+}
+
 export function cleanBooth(o) {
   o = o && typeof o === 'object' ? o : {};
   return {

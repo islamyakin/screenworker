@@ -1,3 +1,4 @@
+import { mixFilm, startMixer } from '../call/mixer.js';
 import { myStatus } from '../call/partner.js';
 import { attach } from '../call/peer.js';
 import { signalPartner } from '../call/signaling.js';
@@ -10,6 +11,7 @@ export const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getD
 
 export async function startShare() {
   let s;
+  const suppressLocalAudioPlayback = await startMixer();
   try {
     s = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { max: 60 }, height: { max: 1080 }, displaySurface: 'browser' },
@@ -18,6 +20,7 @@ export async function startShare() {
         noiseSuppression: false,
         autoGainControl: false,
         channelCount: 2,
+        suppressLocalAudioPlayback,
       },
       selfBrowserSurface: 'exclude',
       surfaceSwitching: 'include',
@@ -63,6 +66,13 @@ export function stopShare() {
 
 export async function shareChanged() {
   renderStage();
+  const stream = state.screenStream;
+  state.outgoingFilm = null;
+  const film = await mixFilm(stream);
+  if (state.screenStream !== stream) {
+    return;
+  }
+  state.outgoingFilm = film;
   if (state.pc) {
     await attach(state.pc);
   }

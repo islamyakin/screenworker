@@ -29,6 +29,7 @@ import { initSegmenter } from './studio/segmenter.js';
 import { initShoot } from './studio/shoot.js';
 import { initTheme } from './ui/theme.js';
 import { initTrail } from './ui/trail.js';
+import { initVolume } from './nobar/volume.js';
 import { initWordmarks } from './ui/wordmarks.js';
 import { initYoutube } from './nobar/youtube.js';
 
@@ -62,6 +63,7 @@ initYoutube();
 initChat();
 initLocalVideo();
 initCinema();
+initVolume();
 
 route();
 restoreView();

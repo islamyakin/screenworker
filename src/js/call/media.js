@@ -1,3 +1,4 @@
+import { mixMic } from './mixer.js';
 import { cleanMic, dropNoiseChain } from './noise-cancel.js';
 import { myStatus } from './partner.js';
 import { attach } from './peer.js';
@@ -9,12 +10,11 @@ import { state } from '../core/state.js';
 import { startAvatars } from '../time/virtual-camera.js';
 
 export function playSound() {
-  const a = $('sound');
-  if (!a.srcObject) {
+  const players = [$('sound'), $('filmSound')].filter((el) => el.srcObject);
+  if (!players.length) {
     return;
   }
-  a.muted = false;
-  a.play().then(
+  Promise.all(players.map((el) => el.play())).then(
     () => showUnmute(false),
     (error) => {
       if (error.name === 'NotAllowedError') {
@@ -69,7 +69,7 @@ export async function toggleMedia(kind, auto) {
   }
   if (isMic) {
     state.myMic = track;
-    state.outgoingMic = await cleanMic(track);
+    state.outgoingMic = await mixMic(await cleanMic(track));
     if (state.myMic !== track) {
       return;
     }
@@ -94,6 +94,7 @@ export function stopMedia() {
     }
   }
   state.myMic = state.myCam = state.outgoingMic = null;
+  mixMic(null);
   dropNoiseChain();
   showSelf();
 }

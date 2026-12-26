@@ -420,12 +420,12 @@ const screenAudioBytes = (pg) =>
         a.evaluate(
           () =>
             !kino.state.noiseChain &&
-            kino.getTransceiver(kino.MIC_SLOT).sender.track === kino.state.myMic &&
+            kino.getTransceiver(kino.MIC_SLOT).sender.track === kino.state.outgoingMic &&
             localStorage.getItem('nc') === '0',
         ),
       5000,
     )) >= 0,
-    'noise cancel bisa dimatikan, mic asli yang dikirim',
+    'noise cancel bisa dimatikan, mic tetap terkirim tanpa RNNoise',
   );
   await a.$eval('#nbar .nc', (e) => e.click());
   await a.$eval('#nbar .media[data-k=audio]', (e) => e.click());

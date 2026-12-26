@@ -93,7 +93,7 @@ export function leaveRoom() {
   closePeer();
   if (state.screenStream) {
     state.screenStream.getTracks().forEach((t) => t.stop());
-    state.screenStream = null;
+    state.screenStream = state.outgoingFilm = null;
   }
   if (state.sharingFile) {
     unloadFile();
@@ -105,7 +105,7 @@ export function leaveRoom() {
   state.partner = blankPartner();
   state.waitText = '';
   showUnmute(false);
-  for (const id of ['sound', 'ptile', 'pcam', 'screenv', 'tyou', 'tscreen']) {
+  for (const id of ['sound', 'filmSound', 'ptile', 'pcam', 'screenv', 'tyou', 'tscreen']) {
     $(id).srcObject = null;
   }
   state.callStart = 0;

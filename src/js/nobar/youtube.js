@@ -1,10 +1,13 @@
 import { sendToPeer } from '../call/data-channel.js';
+import { applyMix } from '../call/mixer.js';
 import { $ } from '../core/dom.js';
 import { state } from '../core/state.js';
+import { takeFilmVolume } from './volume.js';
 import { setWatch, watchMsg } from './watch.js';
 
 let ytReady = false;
 let ytQuietUntil = 0;
+let ytVolumeQuietUntil = 0;
 let ytHelloTimer = 0;
 let ytPlayer = { state: -1, t: 0 };
 const YOUTUBE_ORIGIN = 'https://www.youtube.com';
@@ -58,6 +61,13 @@ const ytCommand = (func, args = []) => {
     w.postMessage(JSON.stringify({ event: 'command', func, args }), YOUTUBE_ORIGIN);
   }
 };
+
+export function ytVolume(volume) {
+  if (ytReady) {
+    ytVolumeQuietUntil = Date.now() + 1000;
+    ytCommand('setVolume', [Math.round(volume * 100)]);
+  }
+}
 
 export function ytApply() {
   if (!ytReady || state.stageMode !== 'yt' || !state.watch.yt) {
@@ -131,16 +141,21 @@ export function initYoutube() {
     }
     if (message.event === 'onReady' && !ytReady) {
       ytReady = true;
+      applyMix();
       ytApply();
     }
     const info = message.info;
     if (message.event === 'infoDelivery' && info && typeof info === 'object') {
       if (!ytReady) {
         ytReady = true;
+        applyMix();
         ytApply();
       }
       if (typeof info.playerState === 'number') {
         onYtState(info.playerState);
+      }
+      if (typeof info.volume === 'number' && Date.now() > ytVolumeQuietUntil) {
+        takeFilmVolume(info.volume / 100);
       }
       if (typeof info.currentTime === 'number') {
         ytPlayer.t = info.currentTime;

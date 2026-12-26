@@ -33,7 +33,7 @@ src/js/boot.js       script kecil di <head> (tema, animasi, font, kelas boot)
 src/js/test-hooks.js memasang window.kino untuk tes e2e
 src/js/core/         state bersama, DOM, localStorage, validasi, router, profil
 src/js/config/       konstanta (kualitas, tab, layout dan bingkai Studio)
-src/js/call/         signaling, WebRTC, DataChannel, codec, mic/kamera, noise cancel, kualitas, grafik lag
+src/js/call/         signaling, WebRTC, DataChannel, codec, mic/kamera, noise cancel, mixer suara, kualitas, grafik lag
 src/js/room/         masuk/keluar ruang, pesan signaling, status, layar penuh, undangan
 src/js/nobar/        layar, berbagi layar, video lokal, YouTube, Pixel Cinema, obrolan
 src/js/time/         Duet Time, avatar kamera mati, reaksi, Live Photo
@@ -43,7 +43,7 @@ src/js/home/         panggung demo, kartu, form beranda
 src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf dan avatar pixel
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, pwa = service worker + install + offline)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -83,7 +83,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - Satu `RTCPeerConnection` per ruang dengan empat transceiver `sendrecv` dalam urutan tetap: mic, kamera, video layar, audio layar (`MIC_SLOT`, `CAMERA_SLOT`, `SCREEN_SLOT`, `SCREEN_AUDIO_SLOT`). Urutannya sama di kedua sisi karena penjawab membuat transceiver dari m-line offer. Semua ganti mic/kamera/layar cukup `replaceTrack`, tanpa negosiasi ulang.
 - DataChannel `st` dibuat pemegang ruang sebelum offer. Lewat situ yang berbagi mengirim `{hs}` (statistik pengirim) dan yang menonton mengirim `{rx}` (sampel penerima), tidak lewat server. Reaksi `{react}`, obrolan `{chat}`, dan tontonan Nobar `{watch}` juga lewat situ.
 - Siapa pun bisa berbagi layar. Status berbagi ikut di `me.share`. Kalau pasangan mulai berbagi saat kita masih berbagi, punya kita berhenti (`partnerState`), jadi yang tampil selalu satu layar.
-- Semua suara pasangan (mic + audio layar) diputar satu elemen `<audio id="sound">`. Semua elemen video `muted`, jadi pindah tab tidak memengaruhi suara dan hanya satu tempat yang perlu tombol Turn on sound (hanya muncul kalau `play()` ditolak dengan `NotAllowedError`).
+- Mic pasangan diputar `<audio id="sound">` dan audio layarnya `<audio id="filmSound">`, dipisah supaya volume mic pasangan bisa diatur sendiri. Semua elemen video `muted` (kecuali video lokal milik sendiri), jadi pindah tab tidak memengaruhi suara dan hanya `playSound` yang mengurus tombol Turn on sound (hanya muncul kalau `play()` ditolak dengan `NotAllowedError`).
 - Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. HP data seluler terbukti macet di "Connecting…" tanpa TURN.
 - STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
 - Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 129 KB mentah, 41 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
@@ -145,8 +145,17 @@ Isi `data` di signal
 - Kamera 640×480 maks 24 fps, mic dengan echoCancellation/noiseSuppression/autoGainControl. AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
 - Di Nobar mic dan kamera tidak nyala sendiri (nonton film dengan mic nyala bisa memantulkan suara film). Saat tab Duet Time atau Duet Studio pertama dibuka di ruang itu, keduanya dinyalakan otomatis, kecuali pengguna sudah pernah menekan tombolnya.
 - Tombol Mic/Camera ada di bar tiap tab (`.media`), statusnya lewat `aria-pressed` (hijau saat nyala).
-- Noise cancel (permintaan pemilik, tombol `.nc`, localStorage `nc`, bawaan nyala) mengalirkan mic lewat RNNoise sebelum dikirim. Pakai `@sapphi-red/web-noise-suppressor@0.4.2` dari jsDelivr, tanpa script utamanya. Cukup `audioWorklet.addModule(.../rnnoise/workletProcessor.js)`, fetch `rnnoise_simd.wasm` atau `rnnoise.wasm` (sekitar 150 KB, dimuat saat mic pertama dinyalakan), lalu `AudioWorkletNode` bernama `@sapphi-red/web-noise-suppressor/rnnoise` di `AudioContext` 48 kHz. Yang dikirim `outgoingMic` (hasil `MediaStreamDestination`), `myMic` tetap track asli untuk dimatikan.
+- Noise cancel (permintaan pemilik, tombol `.nc`, localStorage `nc`, bawaan nyala) mengalirkan mic lewat RNNoise sebelum dikirim. Pakai `@sapphi-red/web-noise-suppressor@0.4.2` dari jsDelivr, tanpa script utamanya. Cukup `audioWorklet.addModule(.../rnnoise/workletProcessor.js)`, fetch `rnnoise_simd.wasm` atau `rnnoise.wasm` (sekitar 150 KB, dimuat saat mic pertama dinyalakan), lalu `AudioWorkletNode` bernama `@sapphi-red/web-noise-suppressor/rnnoise` di `AudioContext` 48 kHz. Hasilnya masuk mixer lalu dikirim sebagai `outgoingMic`, `myMic` tetap track asli untuk dimatikan.
 - Noise suppression bawaan browser tetap nyala di bawah RNNoise. Kalau worklet atau wasm gagal dimuat, atau `AudioContext` tidak mau jalan dalam 500 ms, mic asli yang dikirim. Di Duet Time HP tombolnya disembunyikan supaya dock muat satu baris, pengaturannya ikut dari tab lain.
+
+### Volume dan film mengecil saat bicara
+
+- Permintaan pemilik. Tombol Volume di bar Nobar (`nobar/volume.js`) berisi Film, Your mic, Partner's mic, dan centang untuk mengecilkan film saat ada yang bicara. Disimpan di localStorage `mix`, divalidasi `cleanMix`.
+- Tidak ada pesan baru ke pasangan. Yang berbagi mengatur film sebelum dikirim, jadi berlaku untuk berdua dan juga jalan di iPhone (Safari iOS mengabaikan `volume` elemen audio). Di sisi yang menonton, pengatur film dimatikan. Tiap mic cuma punya satu pendengar, jadi mic sendiri diatur sebelum dikirim dan mic pasangan lewat `volume` elemen `#sound`.
+- `call/mixer.js` memakai satu `AudioContext` 48 kHz. Film lewat gain pengatur lalu gain `duck`, mic lewat gain sendiri, dan keduanya dikirim dari `MediaStreamDestination` tetap (`outgoingFilm`, `outgoingMic`). Kalau context tidak jalan, track asli yang dikirim, lalu dicoba lagi saat pengatur digeser (`reviveMixer`).
+- Suara kedua mic diukur di AudioWorklet (`call/voice-meter.js`), bukan timer, karena tab Kino sering tersembunyi saat yang berbagi membuka tab film dan timer di tab tersembunyi diperlambat. Ambang 0,015 RMS setelah noise cancel, film turun ke 35% (`DUCK_LEVEL`), ditahan 1 detik setelah diam lalu naik pelan.
+- Capture diminta `suppressLocalAudioPlayback`, jadi suara asli tab dibisukan dan yang berbagi mendengar film lewat Kino, ikut mengecil. Hanya berlaku untuk tab di Chrome/Edge, dan hanya bisa diatur saat capture dimulai, jadi mixer dinyalakan lebih dulu (`startMixer`). Untuk jendela atau seluruh layar, hanya suara di sisi pasangan yang mengecil.
+- `captureStream` video lokal tidak dipengaruhi `volume` elemennya (sudah diuji), jadi `#filev` dan YouTube (`setVolume`) diatur terpisah lewat `applyPlayers`. Untuk YouTube tiap sisi mengatur volumenya sendiri. Volume yang digeser di pemutar YouTube atau video lokal ikut menggeser pengatur Film (`takeFilmVolume`).
 
 ### Layar penuh
 

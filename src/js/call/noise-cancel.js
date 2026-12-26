@@ -1,3 +1,4 @@
+import { mixMic } from './mixer.js';
 import { attach } from './peer.js';
 import { state } from '../core/state.js';
 import { store } from '../core/storage.js';
@@ -85,7 +86,7 @@ async function setNoiseCancel(on) {
     return;
   }
   const t = state.myMic;
-  state.outgoingMic = await cleanMic(t);
+  state.outgoingMic = await mixMic(await cleanMic(t));
   if (state.myMic === t && state.pc) {
     await attach(state.pc);
   }

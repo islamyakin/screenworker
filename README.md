@@ -46,6 +46,7 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 - Noise cancel (nyala dari awal) menyaring suara latar dari mic, seperti kipas, kendaraan, atau ketikan, pakai RNNoise yang jalan di perangkat sendiri.
 - Kamera dan mic tidak nyala sendiri di Nobar. Nyalakan lewat tombol Camera dan Mic. Pakai earphone supaya suara film tidak ikut masuk ke mic.
 - Suara tab diambil mentah dari sumbernya, jadi volume laptop yang kecil tidak memengaruhi yang didengar pasangan. Di Chrome/Edge, pilih tab videonya lalu centang "Bagikan audio tab".
+- Tombol Volume di Nobar mengatur suara film, mic sendiri, dan mic pasangan. Volume film diatur oleh yang sedang berbagi dan berlaku untuk berdua. Saat salah satu bicara, film mengecil sendiri lalu kembali lagi (bisa dimatikan). Supaya suara di laptop yang berbagi ikut mengecil, bagikan tab (bukan jendela atau seluruh layar) di Chrome/Edge.
 - Local video memutar file video dari laptopmu dan mengirimnya ke pasangan seperti berbagi layar, lengkap dengan suaranya. Pasangan tidak perlu punya filenya. Belum bisa di Safari.
 - YouTube link membuka video yang sama di kedua sisi. Main, jeda, dan loncat waktu ikut di pasangan.
 - Kalau belum ada yang diputar, layar menampilkan Pixel Cinema, film pixel pendek yang bisa diganti dan dijeda bareng.

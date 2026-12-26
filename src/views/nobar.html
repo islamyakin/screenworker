@@ -75,6 +75,18 @@
         <p class="err" id="ytErr" role="alert" hidden></p>
       </form>
       <footer class="bar" id="nbar">
+        <div class="mix" id="mix" hidden>
+          <label for="mixFilm">Film</label>
+          <input type="range" id="mixFilm" min="0" max="100" />
+          <label for="mixMic">Your mic</label>
+          <input type="range" id="mixMic" min="0" max="100" />
+          <label for="mixPartner">Partner's mic</label>
+          <input type="range" id="mixPartner" min="0" max="100" />
+          <label class="chk"
+            ><input type="checkbox" id="mixDuck" /> Lower the film while either of you talks</label
+          >
+          <p class="note" id="mixNote"></p>
+        </div>
         <button class="btn unmute" hidden>Turn on sound</button>
         <button class="btn media" data-k="video">Camera</button>
         <button class="btn media" data-k="audio">Mic</button>
@@ -85,6 +97,7 @@
         >
           Noise cancel
         </button>
+        <button class="btn" id="mixBtn" aria-expanded="false" aria-controls="mix">Volume</button>
         <button class="btn fs">Full screen</button>
         <button class="pri" data-go="studio"><span>To Duet Studio</span></button>
         <button class="btn coral leave">Leave</button>

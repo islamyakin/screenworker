@@ -97,10 +97,8 @@ function bindRemote(peer) {
   $('ptile').srcObject = cam;
   $('pcam').srcObject = cam;
   $('tyou').srcObject = cam;
-  $('sound').srcObject = new MediaStream([
-    transceivers[MIC_SLOT].receiver.track,
-    transceivers[SCREEN_AUDIO_SLOT].receiver.track,
-  ]);
+  $('sound').srcObject = new MediaStream([transceivers[MIC_SLOT].receiver.track]);
+  $('filmSound').srcObject = new MediaStream([transceivers[SCREEN_AUDIO_SLOT].receiver.track]);
   playSound();
 }
 
@@ -109,7 +107,7 @@ export async function attach(peer) {
     state.outgoingMic,
     state.myCam,
     state.screenStream && state.screenStream.getVideoTracks()[0],
-    state.screenStream && state.screenStream.getAudioTracks()[0],
+    state.screenStream && (state.outgoingFilm || state.screenStream.getAudioTracks()[0]),
   ];
   await Promise.all(
     peer
