@@ -9,6 +9,7 @@ import { initCinema } from './nobar/cinema.js';
 import { initDemo } from './home/demo.js';
 import { initDrawer } from './ui/drawer.js';
 import { initDuetTime } from './time/duet-time.js';
+import { initFloatCamera } from './nobar/float-camera.js';
 import { initFullscreen } from './room/fullscreen.js';
 import { initGallery } from './gallery/gallery.js';
 import { initInstall } from './ui/install.js';
@@ -65,6 +66,7 @@ initChat();
 initLocalVideo();
 initCinema();
 initVolume();
+initFloatCamera();
 initWakeLock();
 
 route();

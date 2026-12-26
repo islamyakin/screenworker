@@ -5,6 +5,7 @@ import { $ } from '../core/dom.js';
 import { myName } from '../core/profile.js';
 import { state } from '../core/state.js';
 import { stopShare } from '../nobar/screen-share.js';
+import { paintFloat } from '../nobar/float-camera.js';
 import { renderStage } from '../nobar/stage.js';
 import { paintTitle } from '../room/status.js';
 import { paintTime } from '../time/duet-time.js';
@@ -66,4 +67,5 @@ export function paintPartner() {
   }
   paintTitle();
   paintTime();
+  paintFloat();
 }

@@ -44,7 +44,7 @@ src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf da
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
 tests/signaling.js   tes heartbeat server tanpa browser
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, pwa = service worker + install + offline)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, float = kamera pasangan mengambang, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -173,6 +173,12 @@ Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `
 
 - `room/wake-lock.js` meminta `navigator.wakeLock` selama ada di ruang, meminta lagi saat tab terlihat atau diketuk (browser melepasnya saat tab tersembunyi), dan melepasnya saat Leave.
 - `chime()` berbunyi di sisi pemegang ruang saat pasangan masuk. Tidak berbunyi kalau putusnya kurang dari 60 detik (`lastCall`), jadi refresh tidak berisik. Kalau ruang dibuka lewat link tanpa klik sama sekali, browser bisa menahan bunyinya.
+
+### Kamera pasangan mengambang
+
+- Tombol Float partner di Nobar (`nobar/float-camera.js`) memakai Picture-in-Picture bawaan browser pada `#ptile`, bukan Document Picture-in-Picture, karena yang bawaan juga ada di Safari. Tombolnya disembunyikan kalau browser tidak mendukung.
+- Jendela tetap terbuka saat pasangan refresh, karena elemennya sama dan hanya `srcObject` yang berganti. Kalau 15 detik tidak ada gambar (`NO_PICTURE_MS`), jendela ditutup supaya tidak diam di gambar terakhir. Leave juga menutupnya.
+- Chrome bisa membukanya sendiri saat pindah tab lewat aksi Media Session `enterpictureinpicture`, selama kamera atau mic sendiri nyala dan izinnya ada. Yang dibuka browser ditutup lagi saat kembali ke Kino.
 
 ### Layar penuh
 

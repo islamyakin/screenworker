@@ -237,11 +237,20 @@
 #nbar .pri {
   height: 44px;
 }
+#floatBtn i {
+  font-style: normal;
+}
 @media (max-width: 480px) {
   .srcbar .btn {
     flex: 1 1 calc(50% - 4px);
   }
   #reelPlay {
     margin-left: 0;
+  }
+  #nbar .pri {
+    padding: 0 10px;
+  }
+  #floatBtn i {
+    display: none;
   }
 }

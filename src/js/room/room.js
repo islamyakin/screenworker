@@ -7,6 +7,7 @@ import { go } from '../core/router.js';
 import { blankPartner, state } from '../core/state.js';
 import { clearChat } from '../nobar/chat.js';
 import { unloadFile } from '../nobar/local-video.js';
+import { closeFloat } from '../nobar/float-camera.js';
 import { renderStage } from '../nobar/stage.js';
 import { applyBackground } from '../studio/background.js';
 import { paintBooth, startBooth } from '../studio/booth.js';
@@ -126,6 +127,7 @@ export function leaveRoom() {
   state.callStart = 0;
   state.lastCall = null;
   syncWakeLock();
+  closeFloat();
   state.wasSharing = false;
   state.mediaPending = [];
   if (document.fullscreenElement) {
