@@ -115,6 +115,8 @@ export const savePrint = () =>
     alt: $('printImg').alt,
     when: $('printWhen').textContent,
     image: thumbnail($('printImg')),
+    width: $('printImg').offsetWidth,
+    height: $('printImg').offsetHeight,
   };
 
 export async function resumePrint(print) {
@@ -124,8 +126,16 @@ export async function resumePrint(print) {
   printId = print.id;
   $('printImg').decoding = 'sync';
   $('printImg').src = print.image;
+  if (print.height) {
+    $('printImg').style.width = print.width + 'px';
+    $('printImg').style.height = print.height + 'px';
+  }
   $('printSaved').hidden = false;
   showPrint(print.alt, print.when);
+  await $('printImg')
+    .decode()
+    .catch(() => {});
+  $('printImg').style.width = $('printImg').style.height = '';
   const photo = await getPhoto(print.id).catch(() => null);
   if (photo && printId === print.id) {
     linkPrint(photo.blob, photo);
