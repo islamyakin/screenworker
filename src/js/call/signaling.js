@@ -1,7 +1,7 @@
 import { isLive } from './peer.js';
 import { randomText } from '../core/ids.js';
 import { state } from '../core/state.js';
-import { store } from '../core/storage.js';
+import { tabStore } from '../core/storage.js';
 import { onServerMessage } from '../room/messages.js';
 import { setState } from '../room/status.js';
 
@@ -10,19 +10,30 @@ let socketRetries = 0;
 let messageQueue = Promise.resolve();
 export let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 
-export const configReady = fetch('/config')
+const CONFIG_WAIT_MS = 3000;
+const SOCKET_WAIT_MS = 6000;
+
+const configLoaded = fetch('/config')
   .then((response) => response.json())
   .then((config) => {
     iceServers = config.iceServers;
   })
   .catch(() => {});
 
+export const configReady = Promise.race([
+  configLoaded,
+  new Promise((resolve) => setTimeout(resolve, CONFIG_WAIT_MS)),
+]);
+
 export function connect(onOpen) {
   const current = new WebSocket(
     (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
   );
   socket = current;
+  messageQueue = Promise.resolve();
+  const giveUp = setTimeout(() => current.close(), SOCKET_WAIT_MS);
   current.onopen = () => {
+    clearTimeout(giveUp);
     socketRetries = 0;
     onOpen();
   };
@@ -84,15 +95,21 @@ export function signalPartner(data) {
 }
 
 export function hostKey() {
-  let key = store.get('dk:' + state.roomCode);
+  let key = tabStore.get('dk:' + state.roomCode);
   if (!key) {
     key = randomText(20);
-    store.set('dk:' + state.roomCode, key);
+    tabStore.set('dk:' + state.roomCode, key);
   }
   return key;
 }
 
 export function claimRoom() {
   state.role = null;
+  state.hostGone = false;
   send({ t: 'host', room: state.signalRoom, key: hostKey() });
+}
+
+export function reclaimRoom() {
+  closeSocket();
+  connect(claimRoom);
 }

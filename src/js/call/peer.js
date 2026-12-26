@@ -3,7 +3,7 @@ import { bindDataChannel } from './data-channel.js';
 import { playSound } from './media.js';
 import { myStatus } from './partner.js';
 import { sendTier } from './quality.js';
-import { iceServers, signalPartner } from './signaling.js';
+import { iceServers, reclaimRoom, signalPartner } from './signaling.js';
 import {
   CAMERA_BPS,
   CAMERA_SHARING_BPS,
@@ -82,6 +82,9 @@ export function partnerGone() {
 export function retry() {
   if (state.role === 'host' && state.peerId) {
     call(state.peerId);
+  } else if (state.role === 'view' && state.hostGone) {
+    partnerGone();
+    reclaimRoom();
   } else if (state.role === 'view') {
     signalPartner({ again: true });
   }

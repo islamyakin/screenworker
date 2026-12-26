@@ -15,7 +15,9 @@ import { setScene } from '../studio/segmenter.js';
 import { paintTime } from '../time/duet-time.js';
 import { startAvatars } from '../time/virtual-camera.js';
 import { placeTiles } from './fullscreen.js';
-import { paintTitle, setState, waitPartner } from './status.js';
+import { paintTitle, setState, setWaiting, waitPartner } from './status.js';
+
+const SLOW_JOIN_MS = 2000;
 
 async function startMedia() {
   if (!state.myCam) {
@@ -74,6 +76,11 @@ export function enterRoom(code) {
   resumeReel();
   waitPartner();
   setState('Connecting…', 'wait');
+  setTimeout(() => {
+    if (state.roomCode === code && !state.role) {
+      setWaiting('Connecting to the room…');
+    }
+  }, SLOW_JOIN_MS);
   configReady.then(() => {
     if (state.roomCode === code) {
       connect(claimRoom);

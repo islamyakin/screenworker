@@ -43,7 +43,7 @@ src/js/home/         panggung demo, kartu, form beranda
 src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf dan avatar pixel
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, pwa = service worker + install + offline)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -90,8 +90,10 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 
 ### Siapa memegang ruang
 
-- Ruang signaling diberi awalan `d-`. Simetris, keduanya cukup membuka kode yang sama. Siapa pun yang datang duluan mencoba `host` dengan key acak per ruang di localStorage `dk:kode`. Kalau ditolak (`in use`), dia `join`.
+- Ruang signaling diberi awalan `d-`. Simetris, keduanya cukup membuka kode yang sama. Siapa pun yang datang duluan mencoba `host` dengan key acak per ruang di sessionStorage `dk:kode` (per tab). Kalau ditolak (`in use`), dia `join`. Dulu key ada di localStorage, jadi dua tab di satu browser punya key yang sama dan saling mengusir terus.
 - Pemegang ruang mengirim `end` saat Leave atau `pagehide`, jadi refresh atau keluar membuat pasangannya mengambil alih ruang, dan yang kembali masuk sebagai penonton.
+- Ruang hanya terkunci selama pemegangnya tersambung. Kalau pemegang hilang tanpa `end` (browser mati, sinyal putus), siapa pun boleh mengambil alih, dan pasangan yang videonya ikut putus langsung melakukannya (`host-left`, atau `retry` saat `state.hostGone`). Dulu ruang tetap terkunci untuk key lama, jadi keduanya menunggu sebagai penonton (dilaporkan pemilik).
+- Halaman menunggu `/config` paling lama 3 detik (`CONFIG_WAIT_MS`) sebelum masuk ruang. Di produksi 8 dari 40 permintaan `/config` pernah menggantung lebih dari 25 detik. Permintaan TURN Cloudflare dibatasi 1,2 detik, diulang sekali, lalu hasilnya disimpan 1 jam di memori Worker.
 - Penonton mengirim `{hello: key}` saat `joined`/`host-here`. Pemegang ruang hanya menelepon `hello` dengan key pasangan yang sama, atau siapa pun kalau koneksi belum hidup. Orang ketiga dapat `{full:true}`. Ini supaya pasangan yang WebSocket-nya putus (id baru, server belum tahu id lama sudah mati) tidak dikira orang ketiga.
 - Server meneruskan sinyal dari semua penonton di ruang, jadi pemegang ruang mengabaikan apa pun selain `hello` kalau `from` bukan `peerId`. `full` hanya berlaku untuk penonton. Tanpa ini orang ketiga yang tahu kode bisa menghentikan berbagi layar atau mengganti nama dan latar. Statistik `{rx}` dan `{hs}` dari pasangan dicek `isReceiverStats` dan `isSenderStats`.
 - Kamera pemegang ruang selalu di kiri (`order`), jadi kedua layar menampilkan bingkai yang sama.
@@ -107,7 +109,7 @@ Klien ke server
 
 Server ke klien
 - `hosted {viewers:[id]}`, `joined {id, host}`, `viewer {id}`, `viewer-left {id}`, `host-here`
-- `host-left {ended}`. `ended:false` artinya cuma putus dari signaling, dan video P2P yang masih jalan **tidak** diputus
+- `host-left {ended}`. `ended:false` artinya putus tanpa `end`, dan video P2P yang masih jalan **tidak** diputus
 - `signal {from, data}`, `error {msg}`
 
 Isi `data` di signal

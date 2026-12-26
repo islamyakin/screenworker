@@ -1,14 +1,17 @@
-export const store = {
+const wrap = (area) => ({
   get(k, d) {
     try {
-      return localStorage.getItem(k) ?? d;
+      return area().getItem(k) ?? d;
     } catch {
       return d;
     }
   },
   set(k, v) {
     try {
-      localStorage.setItem(k, v);
+      area().setItem(k, v);
     } catch {}
   },
-};
+});
+
+export const store = wrap(() => localStorage);
+export const tabStore = wrap(() => sessionStorage);

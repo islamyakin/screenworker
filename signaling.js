@@ -2,6 +2,8 @@
 
 const ROOM_RE = /^[a-z0-9-]{4,40}$/;
 const MAX_PAYLOAD = 256 * 1024;
+const TURN_TIMEOUT_MS = 1200;
+const TURN_CACHE_MS = 3600e3;
 
 const newId = () =>
   [...crypto.getRandomValues(new Uint8Array(6))]
@@ -31,7 +33,7 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
 
   function host(ws, r, m) {
     const key = typeof m.key === 'string' ? m.key.slice(0, 64) : '';
-    if (r.key && r.key !== key) {
+    if (r.host && r.key !== key) {
       return tx(ws, { t: 'error', msg: 'This room is already in use by someone else.' });
     }
     if (r.host && r.host !== ws) {
@@ -149,7 +151,7 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
 
 async function iceServers(env) {
   if (env.CF_TURN_KEY_ID && env.CF_TURN_KEY_API_TOKEN) {
-    const list = await cloudflareTurn(env);
+    const list = (await cloudflareTurn(env)) || (await cloudflareTurn(env));
     if (list) {
       return list;
     }
@@ -166,7 +168,12 @@ async function iceServers(env) {
   return list;
 }
 
+let turnCache = null;
+
 async function cloudflareTurn(env) {
+  if (turnCache && Date.now() < turnCache.until) {
+    return turnCache.list;
+  }
   try {
     const r = await fetch(
       `https://rtc.live.cloudflare.com/v1/turn/keys/${env.CF_TURN_KEY_ID}/credentials/generate-ice-servers`,
@@ -177,10 +184,13 @@ async function cloudflareTurn(env) {
           'content-type': 'application/json',
         },
         body: JSON.stringify({ ttl: 86400 }),
+        signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       },
     );
     if (r.ok) {
-      return (await r.json()).iceServers;
+      const list = (await r.json()).iceServers;
+      turnCache = { list, until: Date.now() + TURN_CACHE_MS };
+      return list;
     }
     console.error('turn cloudflare', r.status, await r.text());
   } catch (e) {

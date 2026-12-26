@@ -25,6 +25,7 @@ export const state = {
   roomCode: null,
   signalRoom: null,
   role: null,
+  hostGone: false,
   active: false,
   pc: null,
   peerId: null,

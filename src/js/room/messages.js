@@ -2,10 +2,9 @@ import { setRemote } from '../call/codecs.js';
 import { partnerState } from '../call/partner.js';
 import { answer, applyParams, call, flushIce, isLive, partnerGone } from '../call/peer.js';
 import {
-  claimRoom,
   closeSocket,
-  connect,
   hostKey,
+  reclaimRoom,
   send,
   signal,
   signalPartner,
@@ -16,7 +15,10 @@ import { has, isBackground } from '../core/validate.js';
 import { applyBackground } from '../studio/background.js';
 import { setWaiting, waitPartner } from './status.js';
 
-const greetHost = () => signalPartner({ hello: hostKey() });
+const greetHost = () => {
+  state.hostGone = false;
+  signalPartner({ hello: hostKey() });
+};
 
 const waitUnlessLive = () => {
   if (!isLive(state.pc)) {
@@ -123,12 +125,10 @@ const handlers = {
     }
   },
   'host-left'({ ended }) {
-    if (ended) {
-      closeSocket();
+    state.hostGone = true;
+    if (ended || !isLive(state.pc)) {
       partnerGone();
-      connect(claimRoom);
-    } else if (!isLive(state.pc)) {
-      setWaiting('Your partner is reconnecting…');
+      reclaimRoom();
     }
   },
   signal: onSignal,
