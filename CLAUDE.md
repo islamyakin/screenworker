@@ -43,6 +43,7 @@ src/js/home/         panggung demo, kartu, form beranda
 src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf dan avatar pixel
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
+tests/signaling.js   tes heartbeat server tanpa browser
 tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
@@ -119,7 +120,7 @@ Isi `data` di signal
 - `{me:{cam, mic, share, q, auto, name}}` status sendiri. `q` adalah tingkat kualitas yang mau diterima, `auto` apakah penerima memilih Auto (bawaan `true` kalau tidak ada), `name` nama panggilan (dipotong 28 karakter, dipasang lewat `textContent`)
 - `{bg}` latar Duet Studio. Pengaturan photobooth `{booth}` dan `{shutter}` lewat DataChannel
 
-`server.js` punya heartbeat ping setiap 25 detik dan `maxPayload` 256 KB (cukup untuk foto latar). Setiap WebSocket di `server.js` wajib punya listener `error`, karena pesan kebesaran memicu `error` yang mematikan proses kalau tidak ditangani. Versi Workers belum punya heartbeat, dan pesan di atas 256 KB ditolak dengan menutup koneksi. Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Form beranda menerima kode huruf besar atau link lalu mengecilkannya.
+Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `{t:'ping'}` tiap 15 detik dan halaman membalas `{t:'pong'}`. Yang melewatkan dua ping dikeluarkan (30 sampai 45 detik), jadi pasangannya langsung tahu. Pembalasnya di `onmessage`, bukan timer, karena timer tab tersembunyi diperlambat. Halaman menandai dirinya dengan `beat:true` di `host`/`join`, dan halaman versi lama tanpa tanda itu tidak dikeluarkan. Sebaliknya halaman menyambung ulang kalau 50 detik tidak menerima ping (`SERVER_SILENCE_MS`). `server.js` memakai `maxPayload` 256 KB (cukup untuk foto latar). Setiap WebSocket di `server.js` wajib punya listener `error`, karena pesan kebesaran memicu `error` yang mematikan proses kalau tidak ditangani. Di versi Workers pesan di atas 256 KB ditolak dengan menutup koneksi. Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Form beranda menerima kode huruf besar atau link lalu mengecilkannya.
 
 ### Kualitas dan grafik lag
 
@@ -166,6 +167,11 @@ Isi `data` di signal
 - `lastCall` membuat durasi panggilan berlanjut di kedua sisi kalau putusnya kurang dari 60 detik.
 - Berbagi layar dan layar penuh tidak bisa dilanjutkan sendiri, karena browser mewajibkan klik pengguna. Tombolnya berubah jadi "Share again" (`wasSharing`).
 - Setelah refresh browser bisa menahan `AudioContext` sampai ada klik. Mic asli dikirim dulu, lalu klik atau tombol pertama menyalakan mixer dan noise cancel lagi (`reviveMixer`).
+
+### Layar tetap nyala dan bunyi pasangan masuk
+
+- `room/wake-lock.js` meminta `navigator.wakeLock` selama ada di ruang, meminta lagi saat tab terlihat atau diketuk (browser melepasnya saat tab tersembunyi), dan melepasnya saat Leave.
+- `chime()` berbunyi di sisi pemegang ruang saat pasangan masuk. Tidak berbunyi kalau putusnya kurang dari 60 detik (`lastCall`), jadi refresh tidak berisik. Kalau ruang dibuka lewat link tanpa klik sama sekali, browser bisa menahan bunyinya.
 
 ### Layar penuh
 

@@ -38,12 +38,28 @@ const media = (page, cam, mic) =>
   const [a, b] = await Promise.all(browsers.map(async (x) => (await x.pages())[0]));
   const link = `${URL}?d=ses-${Math.random().toString(36).slice(2, 8)}#nobar`;
   for (const page of [a, b]) {
+    await page.evaluateOnNewDocument(() => {
+      window.locks = 0;
+      const wakeLock = {
+        request: async () => {
+          window.locks++;
+          const lock = { released: false };
+          lock.release = async () => {
+            lock.released = true;
+            window.locks--;
+          };
+          return lock;
+        },
+      };
+      Object.defineProperty(navigator, 'wakeLock', { value: wakeLock });
+    });
     page.on('pageerror', (e) => ok(false, 'error di halaman: ' + e.message));
     await page.goto(link, { waitUntil: 'domcontentloaded' });
     await holds(page, () => kino.state.role);
   }
   ok((await isTogether(a)) && (await isTogether(b)), 'tersambung');
   await sleep(1500);
+  ok((await a.evaluate(() => window.locks)) === 1, 'layar dijaga tetap nyala di dalam ruang');
 
   await a.click('#nbar .media[data-k=video]');
   await media(a, true, false);
@@ -91,6 +107,7 @@ const media = (page, cam, mic) =>
     await a.evaluate(() => kino.state.watch.reel === 1 && !kino.state.watch.playing),
     'film dan jeda Pixel Cinema tetap',
   );
+  await a.click('#rtitle');
   ok(await media(a, true, true), 'kamera dan mic Nobar menyala lagi');
   ok((await isTogether(a)) && (await isTogether(b)), 'tersambung lagi');
   ok(
@@ -160,6 +177,11 @@ const media = (page, cam, mic) =>
   );
 
   await click(a, '#nbar .leave');
+  ok(await holds(a, () => window.locks === 0), 'Leave melepas penjaga layar');
+  ok(
+    (await a.evaluate(() => kino.state.chimes)) + (await b.evaluate(() => kino.state.chimes)) === 0,
+    'refresh tidak membunyikan tanda pasangan masuk',
+  );
   await a.goto(link, { waitUntil: 'domcontentloaded' });
   await isTogether(a);
   ok(
@@ -170,6 +192,18 @@ const media = (page, cam, mic) =>
         document.getElementById('chatN').textContent === '0 messages',
     ),
     'setelah Leave, ruang mulai dari awal',
+  );
+
+  await a.goto(URL, { waitUntil: 'domcontentloaded' });
+  await a.click('#joinForm .pri');
+  await holds(a, () => kino.state.role === 'host');
+  const guest = await browsers[1].newPage();
+  await guest.goto(a.url(), { waitUntil: 'domcontentloaded' });
+  await isTogether(a);
+  ok(await holds(a, () => kino.state.chimes === 1), 'bunyi saat pasangan pertama kali masuk');
+  ok(
+    (await guest.evaluate(() => kino.state.chimes)) === 0,
+    'yang baru masuk tidak mendengar bunyi',
   );
 
   browsers.forEach((x) => x.process().kill('SIGKILL'));

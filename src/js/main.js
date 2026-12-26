@@ -30,6 +30,7 @@ import { initShoot } from './studio/shoot.js';
 import { initTheme } from './ui/theme.js';
 import { initTrail } from './ui/trail.js';
 import { initVolume } from './nobar/volume.js';
+import { initWakeLock } from './room/wake-lock.js';
 import { initWordmarks } from './ui/wordmarks.js';
 import { initYoutube } from './nobar/youtube.js';
 
@@ -64,6 +65,7 @@ initChat();
 initLocalVideo();
 initCinema();
 initVolume();
+initWakeLock();
 
 route();
 restoreView();

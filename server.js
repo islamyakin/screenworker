@@ -10,7 +10,6 @@ const path = require('path');
 const { build, SRC, FILES } = require('./build');
 
 const PORT = Number(process.env.PORT) || 8080;
-const HEARTBEAT_MS = 25000;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -101,25 +100,10 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_PAYLOAD }
 
 wss.on('connection', (ws) => {
   rooms.open(ws);
-  ws.alive = true;
-  ws.on('pong', () => {
-    ws.alive = true;
-  });
   ws.on('message', (raw) => rooms.message(ws, raw.toString()));
   ws.on('close', () => rooms.close(ws));
   ws.on('error', () => {});
 });
-
-const heartbeat = setInterval(() => {
-  for (const ws of wss.clients) {
-    if (!ws.alive) {
-      ws.terminate();
-      continue;
-    }
-    ws.alive = false;
-    ws.ping();
-  }
-}, HEARTBEAT_MS);
 
 build().then((html) => {
   indexPage = prepare(html, TYPES['.html']);
@@ -130,7 +114,6 @@ build().then((html) => {
 });
 
 function shutdown() {
-  clearInterval(heartbeat);
   for (const ws of wss.clients) {
     ws.close(1001);
   }

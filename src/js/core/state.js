@@ -69,4 +69,5 @@ export const state = {
   activeTab: ROOM_TABS.nobar,
   callStart: 0,
   lastCall: null,
+  chimes: 0,
 };

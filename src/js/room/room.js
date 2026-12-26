@@ -15,6 +15,7 @@ import { paintTime } from '../time/duet-time.js';
 import { startAvatars } from '../time/virtual-camera.js';
 import { placeTiles } from './fullscreen.js';
 import { resumeSession, saveSession } from './session.js';
+import { syncWakeLock } from './wake-lock.js';
 import { paintTitle, setState, setWaiting, waitPartner } from './status.js';
 
 const SLOW_JOIN_MS = 2000;
@@ -67,6 +68,7 @@ export function enterRoom(code) {
   state.roomCode = code;
   state.signalRoom = 'd-' + code;
   state.active = true;
+  syncWakeLock();
   state.role = null;
   state.peerId = state.peerKey = null;
   state.mediaTouched = false;
@@ -123,6 +125,7 @@ export function leaveRoom() {
   }
   state.callStart = 0;
   state.lastCall = null;
+  syncWakeLock();
   state.wasSharing = false;
   state.mediaPending = [];
   if (document.fullscreenElement) {

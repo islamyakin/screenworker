@@ -1,4 +1,5 @@
 import { $ } from '../core/dom.js';
+import { state } from '../core/state.js';
 
 export function beep(hi) {
   try {
@@ -37,5 +38,27 @@ export function shutter() {
     src.buffer = buf;
     src.connect(gain).connect(ac.destination);
     src.start();
+  } catch {}
+}
+
+export async function chime() {
+  try {
+    const ac = shutter.ac || (shutter.ac = new AudioContext());
+    const asked = Date.now();
+    await ac.resume();
+    if (Date.now() - asked > 2000) {
+      return;
+    }
+    [660, 990].forEach((frequency, i) => {
+      const at = ac.currentTime + i * 0.16;
+      const note = new OscillatorNode(ac, { frequency });
+      const gain = new GainNode(ac, { gain: 0 });
+      gain.gain.setValueAtTime(0.18, at);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+      note.connect(gain).connect(ac.destination);
+      note.start(at);
+      note.stop(at + 0.5);
+    });
+    state.chimes++;
   } catch {}
 }

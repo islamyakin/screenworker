@@ -2,6 +2,8 @@
 
 const ROOM_RE = /^[a-z0-9-]{4,40}$/;
 const MAX_PAYLOAD = 256 * 1024;
+const BEAT_MS = 15000;
+const MAX_MISSED_BEATS = 2;
 const TURN_TIMEOUT_MS = 1200;
 const TURN_CACHE_MS = 3600e3;
 
@@ -17,6 +19,8 @@ const tx = (ws, obj) => {
 
 function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
   const rooms = new Map();
+  const sockets = new Set();
+  let beatTimer = null;
 
   const getRoom = (id) => {
     if (!rooms.has(id)) {
@@ -86,12 +90,60 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
     cleanup(id);
   }
 
+  function close(ws) {
+    sockets.delete(ws);
+    if (!sockets.size) {
+      clearInterval(beatTimer);
+      beatTimer = null;
+    }
+    const id = ws.room;
+    if (!id) {
+      return;
+    }
+    ws.room = null;
+    const r = rooms.get(id);
+    if (!r) {
+      return;
+    }
+    if (ws.role === 'host' && r.host === ws) {
+      r.host = null;
+      for (const v of r.viewers.values()) {
+        tx(v, { t: 'host-left', ended: false });
+      }
+    } else if (ws.role === 'view' && r.viewers.get(ws.id) === ws) {
+      r.viewers.delete(ws.id);
+      tx(r.host, { t: 'viewer-left', id: ws.id });
+    }
+    cleanup(id);
+  }
+
+  function beat() {
+    for (const ws of [...sockets]) {
+      if (ws.missed >= MAX_MISSED_BEATS && (ws.beats || !ws.room)) {
+        close(ws);
+        try {
+          drop(ws);
+        } catch {}
+        continue;
+      }
+      ws.missed++;
+      tx(ws, { t: 'ping' });
+    }
+  }
+
   return {
+    beat,
+    close,
+
     open(ws) {
       ws.id = newId();
+      ws.missed = 0;
+      sockets.add(ws);
+      beatTimer = beatTimer || setInterval(beat, BEAT_MS);
     },
 
     message(ws, raw) {
+      ws.missed = 0;
       if (typeof raw !== 'string' || raw.length > MAX_PAYLOAD) {
         return ws.close(1009, 'terlalu besar');
       }
@@ -109,6 +161,7 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
         if (ws.room) {
           return;
         }
+        ws.beats = m.beat === true;
         if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) {
           return tx(ws, { t: 'error', msg: 'Invalid room code.' });
         }
@@ -123,28 +176,6 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
       } else if (m.t === 'end' && ws.role === 'host' && r.host === ws) {
         end(ws, r);
       }
-    },
-
-    close(ws) {
-      const id = ws.room;
-      if (!id) {
-        return;
-      }
-      ws.room = null;
-      const r = rooms.get(id);
-      if (!r) {
-        return;
-      }
-      if (ws.role === 'host' && r.host === ws) {
-        r.host = null;
-        for (const v of r.viewers.values()) {
-          tx(v, { t: 'host-left', ended: false });
-        }
-      } else if (ws.role === 'view' && r.viewers.get(ws.id) === ws) {
-        r.viewers.delete(ws.id);
-        tx(r.host, { t: 'viewer-left', id: ws.id });
-      }
-      cleanup(id);
     },
   };
 }

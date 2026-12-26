@@ -8,6 +8,7 @@ import { stopShare } from '../nobar/screen-share.js';
 import { renderStage } from '../nobar/stage.js';
 import { paintTitle } from '../room/status.js';
 import { paintTime } from '../time/duet-time.js';
+import { chime } from '../ui/effects.js';
 
 const CALL_GAP_MS = 60e3;
 
@@ -53,7 +54,11 @@ export function paintPartner() {
   $('nYou').classList.toggle('off', !(live && state.partner.cam));
   if (live && !state.callStart) {
     const { start, at } = state.lastCall || {};
-    state.callStart = Date.now() - at < CALL_GAP_MS ? start : Date.now();
+    const isReturning = Date.now() - at < CALL_GAP_MS;
+    state.callStart = isReturning ? start : Date.now();
+    if (!isReturning && state.role === 'host') {
+      chime();
+    }
   }
   if (!live && state.callStart) {
     state.lastCall = { start: state.callStart, at: Date.now() };

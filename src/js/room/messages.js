@@ -100,7 +100,7 @@ async function onSignal({ from, data }) {
 const handlers = {
   error({ msg }) {
     if (state.role === null && /in use/.test(msg)) {
-      send({ t: 'join', room: state.signalRoom });
+      send({ t: 'join', room: state.signalRoom, beat: true });
     } else {
       setWaiting(msg);
     }

@@ -12,6 +12,7 @@ export let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 const CONFIG_WAIT_MS = 3000;
 const SOCKET_WAIT_MS = 6000;
+const SERVER_SILENCE_MS = 50e3;
 
 const configLoaded = fetch('/config')
   .then((response) => response.json())
@@ -31,6 +32,7 @@ export function connect(onOpen) {
   );
   socket = current;
   messageQueue = Promise.resolve();
+  let silence = 0;
   const giveUp = setTimeout(() => current.close(), SOCKET_WAIT_MS);
   current.onopen = () => {
     clearTimeout(giveUp);
@@ -44,11 +46,22 @@ export function connect(onOpen) {
     } catch {
       return;
     }
+    if (message.t === 'ping') {
+      current.send('{"t":"pong"}');
+      clearTimeout(silence);
+      silence = setTimeout(() => {
+        current.onclose();
+        current.onclose = null;
+        current.close();
+      }, SERVER_SILENCE_MS);
+      return;
+    }
     messageQueue = messageQueue
       .then(() => (socket === current ? onServerMessage(message) : null))
       .catch((err) => console.warn(err));
   };
   current.onclose = () => {
+    clearTimeout(silence);
     if (!state.active || socket !== current) {
       return;
     }
@@ -106,7 +119,7 @@ export function hostKey() {
 export function claimRoom() {
   state.role = null;
   state.hostGone = false;
-  send({ t: 'host', room: state.signalRoom, key: hostKey() });
+  send({ t: 'host', room: state.signalRoom, key: hostKey(), beat: true });
 }
 
 export function reclaimRoom() {
