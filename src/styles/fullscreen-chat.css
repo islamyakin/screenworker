@@ -1,0 +1,88 @@
+#nobar:not(.immersive) .bubbles,
+#nobar:not(.immersive) #chatBtn {
+  display: none;
+}
+#chatBtn[aria-expanded='true'] {
+  background: var(--sodium);
+  color: var(--ink);
+}
+.bubbles {
+  position: absolute;
+  left: 16px;
+  bottom: 24px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(420px, calc(100% - 32px));
+  pointer-events: none;
+}
+#nobar.immersive:not(.idle) .bubbles {
+  bottom: calc(var(--nb) + 16px);
+}
+#nobar.immersive.chatting:not(.idle) .bubbles {
+  bottom: calc(var(--nb) + 124px);
+}
+.bubble {
+  max-width: 100%;
+  padding: 8px 12px;
+  background: rgba(10, 10, 10, 0.88);
+  color: var(--paper);
+  border: 1px solid #6aa4ff;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.bubble b {
+  margin-right: 8px;
+  color: #6aa4ff;
+  font-weight: 600;
+}
+.bubble.mine {
+  border-color: var(--sodium);
+}
+.bubble.mine b {
+  color: var(--sodium);
+}
+#nobar.immersive.chatting .rxbox,
+#nobar.immersive.chatting .chat {
+  position: absolute;
+  left: 0;
+  width: min(480px, 100%);
+  z-index: 2;
+  display: block;
+  height: auto;
+  border: 0;
+  background: rgba(10, 10, 10, 0.85);
+}
+#nobar.immersive.chatting .rxbox {
+  bottom: calc(var(--nb) + 56px);
+  padding: 12px 16px 8px;
+}
+#nobar.immersive.chatting .chat {
+  bottom: var(--nb);
+  padding: 4px 16px 8px;
+}
+#nobar.immersive .rxbox .plbl,
+#nobar.immersive .chathead,
+#nobar.immersive .clist {
+  display: none;
+}
+#nobar.immersive .rxgrid {
+  margin: 0;
+}
+#nobar.immersive .cform {
+  border: 1px solid var(--sodium);
+}
+#nobar.immersive.idle .rxbox,
+#nobar.immersive.idle .chat {
+  opacity: 0;
+  pointer-events: none;
+}
+#nobar.immersive:not(.idle) .fx .rx {
+  bottom: calc(var(--nb) + 16px);
+}
+#nobar.immersive.chatting:not(.idle) .fx .rx {
+  bottom: calc(var(--nb) + 124px);
+}

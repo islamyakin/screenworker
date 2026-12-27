@@ -2,6 +2,7 @@ import { ROOM_TABS } from '../config/tabs.js';
 import { $ } from '../core/dom.js';
 import { state } from '../core/state.js';
 import { store } from '../core/storage.js';
+import { isTyping, openChat } from '../nobar/fullscreen-chat.js';
 
 const TILE_MARGIN = 10;
 let barTimer = 0;
@@ -87,6 +88,7 @@ function enableTileDrag(box) {
 }
 
 const isBusy = () =>
+  isTyping() ||
   (state.activeTab.msg && !$(state.activeTab.msg).hidden) ||
   (state.activeTab.info && !$(state.activeTab.info).hidden);
 
@@ -105,7 +107,9 @@ function onViewTap(event) {
     return;
   }
   if (
-    event.target.closest(`#${state.activeTab.bar}, #${state.activeTab.info}, .tiles, .cap, .pipctl`)
+    event.target.closest(
+      `#${state.activeTab.bar}, #${state.activeTab.info}, .tiles, .cap, .pipctl, .rxbox, .chat`,
+    )
   ) {
     return showBar();
   }
@@ -114,6 +118,7 @@ function onViewTap(event) {
     !(state.activeTab.msg && !$(state.activeTab.msg).hidden)
   ) {
     clearTimeout(barTimer);
+    openChat(false);
     if (state.activeTab.info && state.activeTab.info !== 'reacts') {
       $(state.activeTab.info).hidden = true;
     }
@@ -143,6 +148,7 @@ export function initFullscreen() {
       $(id).classList.toggle('immersive', on);
       $(id).querySelector('.fs').textContent = on ? 'Exit full screen' : 'Full screen';
     }
+    openChat(false);
     placeTiles();
     showBar();
   });

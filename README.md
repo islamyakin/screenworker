@@ -47,6 +47,7 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 - Kamera dan mic tidak nyala sendiri di Nobar. Nyalakan lewat tombol Camera dan Mic. Pakai earphone supaya suara film tidak ikut masuk ke mic.
 - Suara tab diambil mentah dari sumbernya, jadi volume laptop yang kecil tidak memengaruhi yang didengar pasangan. Di Chrome/Edge, pilih tab videonya lalu centang "Bagikan audio tab".
 - Tombol Float partner membuka kamera pasangan di jendela kecil yang selalu di atas, jadi wajahnya tetap terlihat saat kamu pindah ke tab film atau aplikasi lain.
+- Di layar penuh, pesan pasangan muncul sebentar di atas film. Tekan Chat (atau Enter di laptop) untuk membalas dan mengirim reaksi.
 - Tombol Pause please meminta jeda. YouTube, Pixel Cinema, dan video lokal langsung berhenti di kedua sisi. Kalau yang diputar adalah layar yang dibagikan, pasangan melihat pesan dan mendengar bunyi, lalu menjeda filmnya sendiri.
 - Tombol 3-2-1 play menghitung mundur bersamaan di kedua sisi lalu memutar film. Untuk layar yang dibagikan, yang berbagi menekan play saat hitungan habis.
 - Tombol Movie list (juga ada di beranda) berisi daftar film dan tanggal nonton berikutnya. Disimpan di perangkat masing-masing, tanpa pengingat, dan digabung otomatis saat kalian berdua ada di ruang yang sama.

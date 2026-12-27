@@ -2,23 +2,28 @@ import { sendToPeer } from '../call/data-channel.js';
 import { $ } from '../core/dom.js';
 import { myName } from '../core/profile.js';
 import { state } from '../core/state.js';
+import { showBubble } from './fullscreen-chat.js';
 
 let chatCount = 0;
 
 export function addChat(text, mine, sys, saved = {}) {
   const el = document.createElement('div');
   const p = document.createElement('p');
+  const name = saved.name || (mine ? myName() || 'You' : state.partner.name || 'Partner');
   el.className = 'cmsg' + (mine ? ' mine' : '') + (sys ? ' sys' : '');
   if (!sys) {
     const h = document.createElement('div');
     const n = document.createElement('b');
     const t = document.createElement('span');
     h.className = 'cm';
-    n.textContent = saved.name || (mine ? myName() || 'You' : state.partner.name || 'Partner');
+    n.textContent = name;
     t.textContent = saved.time || new Date().toTimeString().slice(0, 5);
     h.append(n, t);
     el.append(h);
     chatCount++;
+  }
+  if (!saved.time) {
+    showBubble(text, sys ? '' : name, mine);
   }
   p.textContent = text;
   el.append(p);

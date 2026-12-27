@@ -45,7 +45,7 @@ src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf da
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
 tests/signaling.js   tes heartbeat server tanpa browser
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, float = kamera pasangan mengambang, devices = pilih mic/kamera/speaker, plan = daftar film + jeda + hitung mundur, pwa = service worker + install + offline)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, float = kamera pasangan mengambang, devices = pilih mic/kamera/speaker, plan = daftar film + jeda + hitung mundur, fullchat = obrolan dan reaksi di layar penuh, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -206,6 +206,13 @@ Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `
 - Iframe YouTube menelan gerakan mouse, jadi selama `idle` iframe diberi `pointer-events:none` supaya bar bisa muncul lagi. Tombol layar penuh milik YouTube (`fs=0`) dan video lokal (`controlslist=nofullscreen`) dimatikan, karena keduanya hanya memperbesar videonya dan bar Kino tidak ikut tampil.
 - Aturan layar penuh khusus Studio (menyembunyikan `.side`) harus memakai `#studio.immersive`, bukan `.rv.immersive`. Di Nobar `.side` berisi dua kotak kamera, dan dulu aturan itu membuat kamera hilang saat layar penuh (dilaporkan pemilik).
 - Kotak kamera Nobar hanya bisa digeser di mode ini, posisi disimpan di localStorage `tp` sebagai pecahan 0..1 dari ruang kosong. Chrome headless tidak menjalankan fullscreen API, jadi tes menyalakan kelas `immersive` langsung.
+
+### Obrolan dan reaksi di layar penuh
+
+- `nobar/fullscreen-chat.js`. Form obrolan dan tombol reaksi yang sama ditaruh di atas bar lewat CSS (kelas `chatting`), bukan salinan baru. Tinggi bar ada di variabel `--nb` (ResizeObserver).
+- Pesan baru tampil sebagai `.bubble` di kiri bawah, paling banyak tiga, 5 detik ditambah 50 ms per huruf. Pesan yang dipulihkan setelah refresh tidak ditampilkan.
+- Bar tidak hilang selama kolom pesan difokuskan (`isTyping`). Setelah terkirim fokusnya dilepas supaya film terlihat lagi, dan Enter membukanya lagi. Klik film menutupnya.
+- Di HP, Noise cancel dan To Duet Studio disembunyikan di layar penuh supaya bar tidak terlalu tinggi.
 
 ### Duet Time
 
