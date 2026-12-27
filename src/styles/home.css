@@ -120,8 +120,7 @@
   min-height: 36px;
 }
 .hnote .note:first-child {
-  flex: 1 1 0;
-  min-width: 0;
+  flex-basis: 100%;
 }
 #iosInstall {
   flex-basis: 100%;

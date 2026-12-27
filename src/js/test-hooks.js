@@ -1,4 +1,5 @@
 import { getTransceiver } from './call/peer.js';
+import { currentTrack } from './call/media.js';
 import { sendToPeer } from './call/data-channel.js';
 import { signalPartner } from './call/signaling.js';
 import { CAMERA_SLOT, MIC_SLOT, SCREEN_AUDIO_SLOT, SCREEN_SLOT } from './config/media.js';
@@ -20,6 +21,7 @@ export function exposeTestHooks() {
     MIC_SLOT,
     SCREEN_AUDIO_SLOT,
     SCREEN_SLOT,
+    currentTrack,
     getTransceiver,
     go,
     isBackground,

@@ -1,0 +1,48 @@
+.planadd {
+  display: flex;
+  gap: 8px;
+}
+.planadd .inp {
+  flex: 1;
+  min-width: 0;
+}
+.planadd .pri {
+  height: 44px;
+}
+#planList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink);
+}
+#planList:empty {
+  display: none;
+}
+#planList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ink);
+}
+#planList label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#planList input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+#planList input:checked + span {
+  text-decoration: line-through;
+}

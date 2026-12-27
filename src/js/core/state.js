@@ -1,7 +1,7 @@
 import { TIERS } from '../config/media.js';
 import { ROOM_TABS } from '../config/tabs.js';
 import { store } from './storage.js';
-import { cleanBooth, cleanMix, isBackground } from './validate.js';
+import { cleanBooth, cleanDevices, cleanMix, isBackground } from './validate.js';
 
 const savedJson = (key) => {
   try {
@@ -66,6 +66,7 @@ export const state = {
   mirrored: true,
   booth: cleanBooth(savedJson('booth')),
   mix: cleanMix(savedJson('mix')),
+  devices: cleanDevices(savedJson('devices')),
   activeTab: ROOM_TABS.nobar,
   callStart: 0,
   lastCall: null,

@@ -1,0 +1,32 @@
+<dialog id="plan" class="modal" data-surface="paper" aria-labelledby="planTitle">
+  <div class="ivhead">
+    <h2 id="planTitle">Movie list</h2>
+    <button class="btn sq" id="planX" aria-label="Close">
+      <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
+    </button>
+  </div>
+  <div class="fld">
+    <label class="lbl" for="planDate">Next movie date</label>
+    <input class="inp" id="planDate" type="datetime-local" />
+    <p class="note">Your partner sees it in their own time zone.</p>
+  </div>
+  <form class="fld" id="planForm" novalidate>
+    <label class="lbl" for="planIn">Add a movie</label>
+    <div class="planadd">
+      <input
+        class="inp"
+        id="planIn"
+        maxlength="80"
+        placeholder="Title to watch together"
+        autocomplete="off"
+      />
+      <button class="pri"><span>Add</span></button>
+    </div>
+  </form>
+  <ul id="planList"></ul>
+  <p class="note" id="planEmpty">Nothing here yet. Tick a movie once you've watched it.</p>
+  <p class="note">
+    Saved on this device. It syncs with whoever is in the room with you, so both of you see the same
+    list.
+  </p>
+</dialog>

@@ -38,13 +38,14 @@ src/js/room/         masuk/keluar ruang, pesan signaling, status, layar penuh, u
 src/js/nobar/        layar, berbagi layar, video lokal, YouTube, Pixel Cinema, obrolan
 src/js/time/         Duet Time, avatar kamera mati, reaksi, Live Photo
 src/js/studio/       latar, pemotongan orang, cetakan, photobooth
+src/js/plan/         daftar film dan tanggal nonton bersama
 src/js/gallery/      IndexedDB, halaman Galeri, dinding foto
 src/js/home/         panggung demo, kartu, form beranda
 src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf dan avatar pixel
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
 tests/signaling.js   tes heartbeat server tanpa browser
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, float = kamera pasangan mengambang, pwa = service worker + install + offline)
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, float = kamera pasangan mengambang, devices = pilih mic/kamera/speaker, plan = daftar film + jeda + hitung mundur, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -118,7 +119,7 @@ Isi `data` di signal
 - `{ice}` kandidat ICE, di-queue kalau remoteDescription belum ada
 - `{hello}`, `{full}`, `{again}` (minta koneksi dibuat ulang, saat `failed`, `disconnected` lebih dari 4 detik, atau decoder macet)
 - `{me:{cam, mic, share, q, auto, name}}` status sendiri. `q` adalah tingkat kualitas yang mau diterima, `auto` apakah penerima memilih Auto (bawaan `true` kalau tidak ada), `name` nama panggilan (dipotong 28 karakter, dipasang lewat `textContent`)
-- `{bg}` latar Duet Studio. Pengaturan photobooth `{booth}` dan `{shutter}` lewat DataChannel
+- `{bg}` latar Duet Studio. Pengaturan photobooth `{booth}` dan `{shutter}`, `{cue}`, dan `{plan}` lewat DataChannel
 
 Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `{t:'ping'}` tiap 15 detik dan halaman membalas `{t:'pong'}`. Yang melewatkan dua ping dikeluarkan (30 sampai 45 detik), jadi pasangannya langsung tahu. Pembalasnya di `onmessage`, bukan timer, karena timer tab tersembunyi diperlambat. Halaman menandai dirinya dengan `beat:true` di `host`/`join`, dan halaman versi lama tanpa tanda itu tidak dikeluarkan. Sebaliknya halaman menyambung ulang kalau 50 detik tidak menerima ping (`SERVER_SILENCE_MS`). `server.js` memakai `maxPayload` 256 KB (cukup untuk foto latar). Setiap WebSocket di `server.js` wajib punya listener `error`, karena pesan kebesaran memicu `error` yang mematikan proses kalau tidak ditangani. Di versi Workers pesan di atas 256 KB ditolak dengan menutup koneksi. Room id dibuat acak, formatnya `abc-defg`, divalidasi `^[a-z0-9-]{4,40}$` di klien dan server. Form beranda menerima kode huruf besar atau link lalu mengecilkannya.
 
@@ -179,6 +180,24 @@ Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `
 - Tombol Float partner di Nobar (`nobar/float-camera.js`) memakai Picture-in-Picture bawaan browser pada `#ptile`, bukan Document Picture-in-Picture, karena yang bawaan juga ada di Safari. Tombolnya disembunyikan kalau browser tidak mendukung.
 - Jendela tetap terbuka saat pasangan refresh, karena elemennya sama dan hanya `srcObject` yang berganti. Kalau 15 detik tidak ada gambar (`NO_PICTURE_MS`), jendela ditutup supaya tidak diam di gambar terakhir. Leave juga menutupnya.
 - Chrome bisa membukanya sendiri saat pindah tab lewat aksi Media Session `enterpictureinpicture`, selama kamera atau mic sendiri nyala dan izinnya ada. Yang dibuka browser ditutup lagi saat kembali ke Kino.
+
+### Pilih mic, kamera, dan speaker
+
+- Tombol Devices di kepala ruang (`call/devices.js`), pilihannya di localStorage `devices`. Kamera dan mic dibuka dengan `deviceId: {exact}` lalu jatuh ke bawaan kalau gagal. `ideal` sudah diuji dan tidak dipakai, karena Chrome tetap membuka perangkat bawaan.
+- Track lama dihentikan sebelum yang baru dibuka, karena HP tidak bisa membuka dua kamera sekaligus. Kalau track mati sendiri (`ended`, headset tercabut), dibuka lagi. Saat perangkat pilihan tersambung lagi (`devicechange`), Kino kembali ke pilihan itu.
+- Speaker lewat `setSinkId` di `#sound`, `#filmSound`, `#filev`, dan `AudioContext` mixer. Iframe YouTube tidak bisa diatur. Pilihannya disembunyikan kalau browser tidak mendukung.
+- Kamera belakang (`facingMode` `environment`) tidak dicerminkan (`isBackCamera`, kelas `backcam`).
+
+### Jeda dan hitung mundur
+
+- `nobar/cues.js` mengirim `{cue:'pause'}` atau `{cue:'count'}`. `playTogether` hanya bisa mengendalikan YouTube, Pixel Cinema, dan video lokal di sisi pemiliknya. Tab yang dibagikan tidak bisa dijeda dari Kino, jadi pasangan hanya diberi pesan dan bunyi.
+- YouTube dan Pixel Cinema digerakkan oleh yang menekan tombol lewat `{watch}`, supaya kedua sisi tidak saling mengirim.
+
+### Daftar film dan tanggal nonton
+
+- Kodenya di `src/js/plan/`, dialognya di luar `#room` karena bisa dibuka dari beranda. Disimpan di localStorage `plan`, satu daftar per perangkat (bukan per ruang, karena kode ruang sering ganti). Akibatnya daftar digabung dengan siapa pun yang masuk ruang.
+- Kedua sisi mengirim `{plan}` saat DataChannel terbuka dan setiap ada perubahan, lalu digabung per film dengan `at` terbaru yang menang (`mergePlans`). Film yang dihapus ditandai `gone`, tidak dibuang, supaya tidak muncul lagi dari daftar pasangan.
+- Tanggal disimpan sebagai ms sejak epoch, jadi tampil menurut zona waktu masing-masing. Tidak ada pengingat, karena butuh server push.
 
 ### Layar penuh
 

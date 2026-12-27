@@ -1,4 +1,4 @@
-#invite {
+.modal {
   width: min(512px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
@@ -7,10 +7,10 @@
   flex-direction: column;
   gap: 20px;
 }
-#invite[open] {
+.modal[open] {
   display: flex;
 }
-#invite::backdrop {
+.modal::backdrop {
   background: rgba(0, 0, 0, 0.8);
 }
 .ivhead {

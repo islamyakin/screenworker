@@ -237,7 +237,7 @@
 #nbar .pri {
   height: 44px;
 }
-#floatBtn i {
+#nbar i {
   font-style: normal;
 }
 @media (max-width: 480px) {
@@ -250,7 +250,8 @@
   #nbar .pri {
     padding: 0 10px;
   }
-  #floatBtn i {
+  #nbar i,
+  #nobar.immersive #nbar .pri {
     display: none;
   }
 }

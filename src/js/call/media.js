@@ -1,3 +1,4 @@
+import { refreshDevices } from './devices.js';
 import { mixMic } from './mixer.js';
 import { cleanMic, dropNoiseChain } from './noise-cancel.js';
 import { myStatus } from './partner.js';
@@ -30,6 +31,9 @@ export function showUnmute(on) {
   }
 }
 
+export const isBackCamera = () =>
+  !!state.myCam && state.myCam.getSettings().facingMode === 'environment';
+
 let resuming = [];
 
 export const mediaKinds = () =>
@@ -42,44 +46,95 @@ export function resumeMedia(kinds) {
   showSelf();
 }
 
+const opening = { audio: 0, video: 0 };
+
+export const currentTrack = (kind) => (kind === 'audio' ? state.myMic : state.myCam);
+
+async function openDevice(kind) {
+  const base = kind === 'audio' ? MIC_CONSTRAINTS : CAMERA_CONSTRAINTS;
+  const exact = state.devices[kind];
+  if (exact) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        [kind]: { ...base[kind], facingMode: undefined, deviceId: { exact } },
+      });
+    } catch (error) {
+      if (error.name === 'NotAllowedError') {
+        throw error;
+      }
+    }
+  }
+  return navigator.mediaDevices.getUserMedia(base);
+}
+
+async function openTrack(kind) {
+  const attempt = ++opening[kind];
+  const stream = await openDevice(kind);
+  const track = stream.getTracks()[0];
+  if (attempt !== opening[kind] || !state.roomCode) {
+    track.stop();
+    return undefined;
+  }
+  track.addEventListener('ended', () => {
+    if (currentTrack(kind) === track) {
+      reopenMedia(kind);
+    }
+  });
+  return track;
+}
+
+async function setTrack(kind, track) {
+  if (kind === 'audio') {
+    state.myMic = track;
+    const mixed = await mixMic(await cleanMic(track));
+    if (state.myMic !== track) {
+      return;
+    }
+    state.outgoingMic = mixed;
+  } else {
+    state.myCam = track;
+  }
+  await mediaChanged();
+}
+
 export async function toggleMedia(kind, auto) {
   if (!auto) {
     state.mediaTouched = true;
   }
-  const isMic = kind === 'audio';
-  const cur = isMic ? state.myMic : state.myCam;
-  let track = null;
-  if (cur) {
-    cur.stop();
-  } else {
-    try {
-      track = (
-        await navigator.mediaDevices.getUserMedia(isMic ? MIC_CONSTRAINTS : CAMERA_CONSTRAINTS)
-      ).getTracks()[0];
-    } catch {
-      if (!auto) {
-        alert(
-          `Can't use the ${isMic ? 'mic' : 'camera'}. Check the ${isMic ? 'mic' : 'camera'} permission in your browser.`,
-        );
-      }
-      return;
+  const current = currentTrack(kind);
+  if (current) {
+    opening[kind]++;
+    current.stop();
+    return setTrack(kind, null);
+  }
+  let track;
+  try {
+    track = await openTrack(kind);
+  } catch {
+    if (!auto) {
+      const name = kind === 'audio' ? 'mic' : 'camera';
+      alert(`Can't use the ${name}. Check the ${name} permission in your browser.`);
     }
-    if (!state.roomCode) {
-      track.stop();
-      return;
-    }
+    return;
+  }
+  if (track) {
     playSound();
+    refreshDevices();
+    await setTrack(kind, track);
   }
-  if (isMic) {
-    state.myMic = track;
-    state.outgoingMic = await mixMic(await cleanMic(track));
-    if (state.myMic !== track) {
-      return;
-    }
-  } else {
-    state.myCam = track;
+}
+
+export async function reopenMedia(kind) {
+  const current = currentTrack(kind);
+  if (!current) {
+    return;
   }
-  mediaChanged();
+  current.stop();
+  const attempt = opening[kind] + 1;
+  const track = await openTrack(kind).catch(() => null);
+  if (track || (track === null && attempt === opening[kind])) {
+    await setTrack(kind, track);
+  }
 }
 
 async function mediaChanged() {
@@ -112,6 +167,7 @@ export function showSelf() {
     el.textContent = name || 'You';
   }
   $('nMe').classList.toggle('off', !state.myCam);
+  $('room').classList.toggle('backcam', isBackCamera());
   startAvatars();
   document.querySelector('.tile.me .who').textContent =
     (name ? name + ' · You' : 'You') + (state.myMic ? '' : ' · mic off');

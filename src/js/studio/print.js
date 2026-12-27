@@ -1,3 +1,4 @@
+import { isBackCamera } from '../call/media.js';
 import { isLive } from '../call/peer.js';
 import { FILTERS, FRAMES, LAYOUTS } from '../config/studio.js';
 import { $ } from '../core/dom.js';
@@ -33,7 +34,7 @@ export function persons() {
     k: 0,
     v: $('selfv'),
     on: !!state.myCam,
-    mirror: state.mirrored,
+    mirror: state.mirrored && !isBackCamera(),
     sprite: mySprite(),
     name: myName() || 'You',
   };

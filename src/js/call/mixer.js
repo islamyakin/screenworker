@@ -12,6 +12,7 @@ let graph = null;
 let graphReady = null;
 let micTrack = null;
 let partnerTrack = null;
+let speaker = '';
 
 async function buildGraph() {
   const context = new AudioContext({ sampleRate: 48000 });
@@ -38,6 +39,14 @@ async function buildGraph() {
   filmOut.stream.getAudioTracks()[0].contentHint = 'music';
   graph = { context, voices, film, speakers, mic, filmOut, micOut };
   applyMix();
+  setMixerSpeaker(speaker);
+}
+
+export function setMixerSpeaker(id) {
+  speaker = id;
+  if (graph && graph.context.setSinkId) {
+    graph.context.setSinkId(id).catch(() => {});
+  }
 }
 
 const isRunning = () => !!graph && graph.context.state === 'running';

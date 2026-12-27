@@ -2,7 +2,9 @@ import { pushHistory, showSenderStats } from './lag-stats.js';
 import { state } from '../core/state.js';
 import { isReceiverStats, isSenderStats } from '../core/validate.js';
 import { addChat } from '../nobar/chat.js';
+import { CUES, runCue } from '../nobar/cues.js';
 import { takeWatch, watchMsg } from '../nobar/watch.js';
+import { sendPlan, takePlan } from '../plan/plan.js';
 import { takeBooth } from '../studio/booth.js';
 import { shoot } from '../studio/shoot.js';
 import { REACTS, showReact } from '../time/reactions.js';
@@ -32,6 +34,12 @@ export function bindDataChannel(ch) {
     if (message.watch && typeof message.watch === 'object') {
       takeWatch(message.watch);
     }
+    if (CUES.includes(message.cue)) {
+      runCue(message.cue, true);
+    }
+    if (message.plan && typeof message.plan === 'object') {
+      takePlan(message.plan);
+    }
     if (message.booth && typeof message.booth === 'object') {
       takeBooth(message.booth);
     }
@@ -40,6 +48,7 @@ export function bindDataChannel(ch) {
     }
   };
   ch.onopen = () => {
+    sendPlan();
     if (state.role === 'host') {
       sendToPeer({ watch: watchMsg(false) });
       sendToPeer({ booth: state.booth });

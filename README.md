@@ -47,6 +47,10 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 - Kamera dan mic tidak nyala sendiri di Nobar. Nyalakan lewat tombol Camera dan Mic. Pakai earphone supaya suara film tidak ikut masuk ke mic.
 - Suara tab diambil mentah dari sumbernya, jadi volume laptop yang kecil tidak memengaruhi yang didengar pasangan. Di Chrome/Edge, pilih tab videonya lalu centang "Bagikan audio tab".
 - Tombol Float partner membuka kamera pasangan di jendela kecil yang selalu di atas, jadi wajahnya tetap terlihat saat kamu pindah ke tab film atau aplikasi lain.
+- Tombol Pause please meminta jeda. YouTube, Pixel Cinema, dan video lokal langsung berhenti di kedua sisi. Kalau yang diputar adalah layar yang dibagikan, pasangan melihat pesan dan mendengar bunyi, lalu menjeda filmnya sendiri.
+- Tombol 3-2-1 play menghitung mundur bersamaan di kedua sisi lalu memutar film. Untuk layar yang dibagikan, yang berbagi menekan play saat hitungan habis.
+- Tombol Movie list (juga ada di beranda) berisi daftar film dan tanggal nonton berikutnya. Disimpan di perangkat masing-masing, tanpa pengingat, dan digabung otomatis saat kalian berdua ada di ruang yang sama.
+- Tombol Devices memilih mic, kamera, dan speaker, berguna kalau browser salah memilih headset. Di HP bisa pindah ke kamera belakang. Speaker hanya bisa dipilih di browser yang mendukung.
 - Selama di dalam ruang, layar HP atau laptop tidak mati sendiri. Ada bunyi pendek saat pasanganmu masuk.
 - Refresh tidak mengulang dari awal. Kamera, mic, tontonan, obrolan, dan volume kembali seperti sebelumnya. Hanya berbagi layar yang perlu diklik lagi (tombolnya jadi Share again), karena browser mewajibkannya.
 - Tombol Volume di Nobar mengatur suara film, mic sendiri, dan mic pasangan. Yang berbagi mengatur volume film untuk berdua, dan yang menonton bisa mengaturnya lagi untuk dirinya sendiri. Saat salah satu bicara, film mengecil sendiri lalu kembali lagi (bisa dimatikan). Supaya suara di laptop yang berbagi ikut mengecil, bagikan tab (bukan jendela atau seluruh layar) di Chrome/Edge.

@@ -1,3 +1,4 @@
+import { isBackCamera } from '../call/media.js';
 import { isLive } from '../call/peer.js';
 import { $ } from '../core/dom.js';
 import { formatDuration } from '../core/format.js';
@@ -48,7 +49,7 @@ function livePhoto() {
   const half = (W - 80) / 2;
   const live = isLive(state.pc);
   const halves = [
-    [$('tme'), !!state.myCam, mySprite(), $('ft').classList.contains('mirror')],
+    [$('tme'), !!state.myCam, mySprite(), $('ft').classList.contains('mirror') && !isBackCamera()],
     [$('tyou'), live && state.partner.cam, youSprite(), false],
   ];
   halves.forEach(([v, on, who, mir], i) => {

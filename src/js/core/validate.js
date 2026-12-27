@@ -31,6 +31,45 @@ export function cleanMix(o) {
   };
 }
 
+const cleanText = (v) => (typeof v === 'string' ? v : '');
+
+export function cleanDevices(o) {
+  o = o && typeof o === 'object' ? o : {};
+  return {
+    audio: cleanText(o.audio),
+    video: cleanText(o.video),
+    speaker: cleanText(o.speaker),
+  };
+}
+
+const isTime = (v) => Number.isFinite(v) && v >= 0 && v < 1e13;
+
+const isFilm = (film) =>
+  !!film &&
+  typeof film.id === 'string' &&
+  /^[a-z0-9]{6,20}$/.test(film.id) &&
+  typeof film.title === 'string' &&
+  isTime(film.at);
+
+export function cleanPlan(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const films = Array.isArray(o.films) ? o.films : [];
+  const date = o.date && isTime(o.date.time) && isTime(o.date.at) ? o.date : { time: 0, at: 0 };
+  return {
+    films: films
+      .filter(isFilm)
+      .slice(0, 300)
+      .map(({ id, title, seen, gone, at }) => ({
+        id,
+        title: title.slice(0, 80),
+        seen: seen === true,
+        gone: gone === true,
+        at,
+      })),
+    date: { time: date.time, at: date.at },
+  };
+}
+
 export function cleanBooth(o) {
   o = o && typeof o === 'object' ? o : {};
   return {

@@ -21,6 +21,8 @@
           <video id="screenv" playsinline autoplay muted></video>
           <div class="fx" id="nfx" aria-live="polite"></div>
           <div class="msg" id="smsg" hidden></div>
+          <div class="count" id="cueCount" hidden><b id="cueCountN">3</b></div>
+          <p class="toast" id="cueNote" role="status" hidden></p>
         </div>
         <div id="qinfo" class="info" hidden>
           <label class="lbl" for="q1">When you share, send at most</label>
@@ -96,6 +98,12 @@
           title="Filter out background noise from your mic"
         >
           Noise cancel
+        </button>
+        <button class="btn" data-cue="pause" aria-label="Pause please">
+          <span>Pause<i> please</i></span>
+        </button>
+        <button class="btn" data-cue="count" aria-label="3-2-1 play">
+          <span>3-2-1<i> play</i></span>
         </button>
         <button class="btn" id="mixBtn" aria-expanded="false" aria-controls="mix">Volume</button>
         <button class="btn" id="floatBtn" disabled>

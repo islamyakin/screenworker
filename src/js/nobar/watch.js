@@ -1,4 +1,5 @@
 import { sendToPeer } from '../call/data-channel.js';
+import { $ } from '../core/dom.js';
 import { state } from '../core/state.js';
 import { REELS } from './cinema.js';
 import { stopShare } from './screen-share.js';
@@ -24,6 +25,34 @@ export function setWatch(w) {
   renderStage();
   ytApply();
   sendToPeer({ watch: watchMsg(true) });
+}
+
+export function playTogether(playing, tellPartner) {
+  if (state.stageMode === 'file') {
+    if (playing) {
+      $('filev')
+        .play()
+        .catch(() => {});
+    } else {
+      $('filev').pause();
+    }
+    return true;
+  }
+  if (state.stageMode === 'screen') {
+    return false;
+  }
+  if (tellPartner) {
+    const y = state.watch.yt;
+    state.watch = {
+      ...state.watch,
+      playing,
+      yt: y && { id: y.id, playing, t: ytPosition(y), at: Date.now() },
+    };
+    renderStage();
+    ytApply();
+    sendToPeer({ watch: watchMsg(false) });
+  }
+  return true;
 }
 
 export function takeWatch(w) {
