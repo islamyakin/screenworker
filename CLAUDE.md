@@ -197,7 +197,8 @@ Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `
 
 - Kodenya di `src/js/plan/`, dialognya di luar `#room` karena bisa dibuka dari beranda. Disimpan di localStorage `plan`, satu daftar per perangkat (bukan per ruang, karena kode ruang sering ganti). Akibatnya daftar digabung dengan siapa pun yang masuk ruang.
 - Kedua sisi mengirim `{plan}` saat DataChannel terbuka dan setiap ada perubahan, lalu digabung per film dengan `at` terbaru yang menang (`mergePlans`). Film yang dihapus ditandai `gone`, tidak dibuang, supaya tidak muncul lagi dari daftar pasangan.
-- Tanggal disimpan sebagai ms sejak epoch, jadi tampil menurut zona waktu masing-masing. Tidak ada pengingat, karena butuh server push.
+- Tanggal disimpan sebagai ms sejak epoch, jadi tampil menurut zona waktu masing-masing. Kino tidak mengirim pengingat sendiri, karena butuh server push.
+- Pengingat lewat kalender (`plan/calendar.js`), berupa link Google Calendar dan file `.ics` dengan `VALARM` 30 menit. File `.ics` dipasang sebagai `data:` URL dengan atribut `download`, jadi tidak ada URL blob yang harus dilepas. Judul film tidak ikut, jadi tidak ada teks pengguna yang perlu di-escape. Tanggal yang diganti menjadi acara baru, acara lama tidak ikut berubah.
 
 ### Layar penuh
 

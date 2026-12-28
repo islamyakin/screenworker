@@ -1,7 +1,6 @@
 import { $ } from '../core/dom.js';
+import { FILM_LENGTH_MS, paintCalendar } from './calendar.js';
 import { addFilm, editFilm, getPlan, setDate } from './plan.js';
-
-const FILM_LENGTH_MS = 3 * 3600e3;
 
 const showTime = (time) =>
   new Date(time).toLocaleString('en-GB', {
@@ -52,6 +51,7 @@ export function paintPlan() {
   if (focused !== 'planDate') {
     $('planDate').value = isAhead ? inputValue(date.time) : '';
   }
+  paintCalendar(isAhead ? date.time : 0);
   $('homePlan').textContent = isAhead
     ? `Next movie ${showTime(date.time)}`
     : 'Movie list and next date';

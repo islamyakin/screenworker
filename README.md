@@ -50,7 +50,7 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 - Di layar penuh, pesan pasangan muncul sebentar di atas film. Tekan Chat (atau Enter di laptop) untuk membalas dan mengirim reaksi.
 - Tombol Pause please meminta jeda. YouTube, Pixel Cinema, dan video lokal langsung berhenti di kedua sisi. Kalau yang diputar adalah layar yang dibagikan, pasangan melihat pesan dan mendengar bunyi, lalu menjeda filmnya sendiri.
 - Tombol 3-2-1 play menghitung mundur bersamaan di kedua sisi lalu memutar film. Untuk layar yang dibagikan, yang berbagi menekan play saat hitungan habis.
-- Tombol Movie list (juga ada di beranda) berisi daftar film dan tanggal nonton berikutnya. Disimpan di perangkat masing-masing, tanpa pengingat, dan digabung otomatis saat kalian berdua ada di ruang yang sama.
+- Tombol Movie list (juga ada di beranda) berisi daftar film dan tanggal nonton berikutnya. Disimpan di perangkat masing-masing dan digabung otomatis saat kalian berdua ada di ruang yang sama. Setelah tanggal diisi, muncul tombol untuk memasukkannya ke Google Calendar atau kalender lain (file .ics dengan pengingat 30 menit sebelumnya). Kino sendiri tidak mengirim pengingat, dan kalau tanggalnya diganti, acara lama di kalender perlu dihapus sendiri.
 - Tombol Devices memilih mic, kamera, dan speaker, berguna kalau browser salah memilih headset. Di HP bisa pindah ke kamera belakang. Speaker hanya bisa dipilih di browser yang mendukung.
 - Selama di dalam ruang, layar HP atau laptop tidak mati sendiri. Ada bunyi pendek saat pasanganmu masuk.
 - Refresh tidak mengulang dari awal. Kamera, mic, tontonan, obrolan, dan volume kembali seperti sebelumnya. Hanya berbagi layar yang perlu diklik lagi (tombolnya jadi Share again), karena browser mewajibkannya.

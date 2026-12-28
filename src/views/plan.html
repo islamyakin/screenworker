@@ -9,6 +9,11 @@
     <label class="lbl" for="planDate">Next movie date</label>
     <input class="inp" id="planDate" type="datetime-local" />
     <p class="note">Your partner sees it in their own time zone.</p>
+    <div id="planCalendar" hidden>
+      <span class="lbl">Add to calendar</span>
+      <a class="btn" id="calGoogle" target="_blank" rel="noopener">Google Calendar</a>
+      <a class="btn" id="calFile" download="kino-movie-night.ics">Apple or other</a>
+    </div>
   </div>
   <form class="fld" id="planForm" novalidate>
     <label class="lbl" for="planIn">Add a movie</label>

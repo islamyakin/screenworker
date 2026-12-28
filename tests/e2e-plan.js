@@ -41,6 +41,10 @@ const text = (page, id) => page.$eval(id, (e) => e.textContent);
   await addFilm(b, 'Film B <b>x</b>');
   ok(await holds(a, titles, 'Film A'), 'film bisa ditambah dari beranda tanpa ruang');
   await a.reload({ waitUntil: 'domcontentloaded' });
+  ok(
+    await a.$eval('#planCalendar', (e) => e.hidden),
+    'tombol kalender sembunyi selama belum ada tanggal',
+  );
   ok(await holds(a, titles, 'Film A'), 'daftar tersimpan setelah refresh');
 
   const link = `${URL}?d=pln-${Math.random().toString(36).slice(2, 8)}#nobar`;
@@ -73,6 +77,23 @@ const text = (page, id) => page.$eval(id, (e) => e.textContent);
   ok(
     await holds(b, () => /20:00/.test(document.getElementById('homePlan').textContent)),
     'tanggal nonton sampai ke pasangan',
+  );
+  const calendar = await b.evaluate(() => ({
+    shown: !document.getElementById('planCalendar').hidden,
+    google: new URL(document.getElementById('calGoogle').href).searchParams.get('dates'),
+    file: decodeURIComponent(document.getElementById('calFile').href),
+    start: new Date(`${new Date().getFullYear() + 1}-01-02T20:00`)
+      .toISOString()
+      .replace(/[-:]|\.000/g, ''),
+  }));
+  ok(
+    calendar.shown && calendar.google.startsWith(calendar.start + '/'),
+    'link Google Calendar memakai tanggal nonton',
+  );
+  ok(
+    calendar.file.includes(`\r\nDTSTART:${calendar.start}\r\n`) &&
+      calendar.file.includes('TRIGGER:-PT30M'),
+    'file kalender berisi tanggal dan pengingat',
   );
   await a.evaluate(() => {
     kino.sendToPeer({ plan: { films: [null, { id: '../x', title: 'x', at: 1 }, 5], date: 7 } });
