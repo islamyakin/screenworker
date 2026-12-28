@@ -17,6 +17,10 @@ const FILES = [
   'icon-512.png',
   'icon-maskable.png',
   'apple-touch-icon.png',
+  'noise/worklet.js',
+  'noise/rnnoise.wasm',
+  'noise/rnnoise_simd.wasm',
+  'noise/LICENSE.txt',
 ];
 
 const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8');
@@ -53,7 +57,7 @@ async function build() {
 async function writeDist() {
   const html = await build();
   fs.rmSync(OUT, { recursive: true, force: true });
-  fs.mkdirSync(OUT, { recursive: true });
+  fs.mkdirSync(path.join(OUT, 'noise'), { recursive: true });
   fs.writeFileSync(path.join(OUT, 'index.html'), html);
   for (const file of ['_headers', ...FILES]) {
     fs.copyFileSync(path.join(SRC, file), path.join(OUT, file));

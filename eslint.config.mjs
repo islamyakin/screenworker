@@ -11,7 +11,7 @@ const style = {
 };
 
 export default [
-  { ignores: ['dist/', '.wrangler/', 'node_modules/'] },
+  { ignores: ['dist/', '.wrangler/', 'node_modules/', 'src/noise/'] },
   js.configs.recommended,
   { rules: style },
   {

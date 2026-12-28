@@ -42,6 +42,7 @@ src/js/plan/         daftar film dan tanggal nonton bersama
 src/js/gallery/      IndexedDB, halaman Galeri, dinding foto
 src/js/home/         panggung demo, kartu, form beranda
 src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf dan avatar pixel
+src/noise/           file RNNoise pihak ketiga (worklet, wasm, lisensi), jangan diedit atau diformat
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
 tests/signaling.js   tes heartbeat server tanpa browser
@@ -150,7 +151,7 @@ Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `
 - Kamera 640×480 maks 24 fps, mic dengan echoCancellation/noiseSuppression/autoGainControl. AEC Chrome tidak selalu meredam suara tab yang dibagikan, jadi UI menyarankan earphone.
 - Di Nobar mic dan kamera tidak nyala sendiri saat pertama masuk (nonton film dengan mic nyala bisa memantulkan suara film). Saat tab Duet Time atau Duet Studio pertama dibuka di ruang itu, keduanya dinyalakan otomatis, kecuali pengguna sudah pernah menekan tombolnya.
 - Tombol Mic/Camera ada di bar tiap tab (`.media`), statusnya lewat `aria-pressed` (hijau saat nyala).
-- Noise cancel (permintaan pemilik, tombol `.nc`, localStorage `nc`, bawaan nyala) mengalirkan mic lewat RNNoise sebelum dikirim. Pakai `@sapphi-red/web-noise-suppressor@0.4.2` dari jsDelivr, tanpa script utamanya. Cukup `audioWorklet.addModule(.../rnnoise/workletProcessor.js)`, fetch `rnnoise_simd.wasm` atau `rnnoise.wasm` (sekitar 150 KB, dimuat saat mic pertama dinyalakan), lalu `AudioWorkletNode` bernama `@sapphi-red/web-noise-suppressor/rnnoise` di `AudioContext` 48 kHz. Hasilnya masuk mixer lalu dikirim sebagai `outgoingMic`, `myMic` tetap track asli untuk dimatikan.
+- Noise cancel (permintaan pemilik, tombol `.nc`, localStorage `nc`, bawaan nyala) mengalirkan mic lewat RNNoise sebelum dikirim. Filenya dari `@sapphi-red/web-noise-suppressor@0.4.2` (MIT), disalin apa adanya ke `src/noise/` dan disajikan Kino sendiri, tanpa script utamanya. Dulu diambil dari jsDelivr, yang kadang menjawab 403 sehingga noise cancel mati diam-diam. Cukup `audioWorklet.addModule('/noise/worklet.js')`, fetch `rnnoise_simd.wasm` atau `rnnoise.wasm` (sekitar 150 KB, dimuat saat mic pertama dinyalakan), lalu `AudioWorkletNode` bernama `@sapphi-red/web-noise-suppressor/rnnoise` di `AudioContext` 48 kHz. Hasilnya masuk mixer lalu dikirim sebagai `outgoingMic`, `myMic` tetap track asli untuk dimatikan.
 - Noise suppression bawaan browser tetap nyala di bawah RNNoise. Kalau worklet atau wasm gagal dimuat, atau `AudioContext` tidak mau jalan dalam 500 ms, mic asli yang dikirim. Di Duet Time HP tombolnya disembunyikan supaya dock muat satu baris, pengaturannya ikut dari tab lain.
 
 ### Volume dan film mengecil saat bicara

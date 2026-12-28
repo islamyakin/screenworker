@@ -3,7 +3,6 @@ import { attach } from './peer.js';
 import { state } from '../core/state.js';
 import { store } from '../core/storage.js';
 
-const NOISE_CDN = 'https://cdn.jsdelivr.net/npm/@sapphi-red/web-noise-suppressor@0.4.2/dist';
 const SIMD_PROBE = new Uint8Array([
   0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15,
   253, 98, 11,
@@ -19,15 +18,15 @@ function loadDenoiser() {
   denoiserReady = (async () => {
     const ctx = new AudioContext({ sampleRate: 48000 });
     const [wasm] = await Promise.all([
-      fetch(
-        `${NOISE_CDN}/${WebAssembly.validate(SIMD_PROBE) ? 'rnnoise_simd' : 'rnnoise'}.wasm`,
-      ).then((r) => {
-        if (!r.ok) {
-          throw new Error('wasm');
-        }
-        return r.arrayBuffer();
-      }),
-      ctx.audioWorklet.addModule(`${NOISE_CDN}/rnnoise/workletProcessor.js`),
+      fetch(`/noise/${WebAssembly.validate(SIMD_PROBE) ? 'rnnoise_simd' : 'rnnoise'}.wasm`).then(
+        (r) => {
+          if (!r.ok) {
+            throw new Error('wasm');
+          }
+          return r.arrayBuffer();
+        },
+      ),
+      ctx.audioWorklet.addModule('/noise/worklet.js'),
     ]);
     noiseContext = ctx;
     return wasm;

@@ -413,6 +413,16 @@ const screenAudioBytes = (pg) =>
     )) >= 0,
     'noise cancel: mic A lewat RNNoise sebelum dikirim',
   );
+  ok(
+    await a.evaluate(() => {
+      const names = performance.getEntriesByType('resource').map((entry) => entry.name);
+      return (
+        names.some((name) => name.startsWith(location.origin + '/noise/rnnoise')) &&
+        !names.some((name) => name.includes('web-noise-suppressor'))
+      );
+    }),
+    'file noise cancel diambil dari Kino sendiri',
+  );
   await a.$eval('#nbar .nc', (e) => e.click());
   ok(
     (await waitFor(
