@@ -308,3 +308,6 @@
 #room.backcam .me video {
   transform: none;
 }
+#knockTitle {
+  outline: none;
+}

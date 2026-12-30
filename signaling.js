@@ -1,12 +1,16 @@
 'use strict';
 
 const ROOM_RE = /^[a-z0-9-]{4,40}$/;
+const KEY_RE = /^[a-z0-9]{16,64}$/;
+const HOST_RETURN_MS = 10000;
 const MAX_PAYLOAD = 256 * 1024;
 const BEAT_MS = 15000;
 const MAX_MISSED_BEATS = 2;
 const TURN_TIMEOUT_MS = 1200;
 const TURN_CACHE_MS = 3600e3;
+const TURN_TTL_SECONDS = 12 * 3600;
 
+const isKey = (key) => typeof key === 'string' && KEY_RE.test(key);
 const newId = () =>
   [...crypto.getRandomValues(new Uint8Array(6))]
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -17,37 +21,62 @@ const tx = (ws, obj) => {
   }
 };
 
-function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
+const FULL = 'This room already has two people.';
+
+function createRooms({
+  drop = (ws) => ws.close(1000),
+  hostReturnMs = HOST_RETURN_MS,
+  getIceServers = async () => [],
+} = {}) {
   const rooms = new Map();
   const sockets = new Set();
   let beatTimer = null;
 
   const getRoom = (id) => {
     if (!rooms.has(id)) {
-      rooms.set(id, { host: null, key: null, viewers: new Map() });
+      rooms.set(id, { host: null, key: null, returnTimer: null, viewers: new Map() });
     }
     return rooms.get(id);
   };
   const cleanup = (id) => {
     const r = rooms.get(id);
-    if (r && !r.host && r.viewers.size === 0) {
+    if (r && !r.key && r.viewers.size === 0) {
       rooms.delete(id);
     }
   };
 
+  function kick(ws, msg) {
+    tx(ws, { t: 'error', msg });
+    try {
+      ws.close(1000);
+    } catch {}
+  }
+
+  function replace(ws) {
+    ws.room = null;
+    kick(ws, 'This room is open in another tab.');
+  }
+
+  function takeSeatBack(ws, r, m) {
+    ws.member = isKey(m.member) ? m.member : null;
+    for (const v of r.viewers.values()) {
+      if (ws.member && v.member === ws.member) {
+        r.viewers.delete(v.id);
+        replace(v);
+      }
+    }
+  }
+
   function host(ws, r, m) {
-    const key = typeof m.key === 'string' ? m.key.slice(0, 64) : '';
-    if (r.host && r.key !== key) {
+    if (r.key && r.key !== m.key) {
       return tx(ws, { t: 'error', msg: 'This room is already in use by someone else.' });
     }
     if (r.host && r.host !== ws) {
-      const old = r.host;
-      old.room = null;
-      try {
-        drop(old);
-      } catch {}
+      replace(r.host);
     }
-    r.key = key;
+    takeSeatBack(ws, r, m);
+    clearTimeout(r.returnTimer);
+    r.key = m.key;
     r.host = ws;
     ws.room = m.room;
     ws.role = 'host';
@@ -58,15 +87,36 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
   }
 
   function join(ws, r, m) {
-    if (r.viewers.size >= maxViewers) {
-      cleanup(m.room);
-      return tx(ws, { t: 'error', msg: 'Room is full.' });
+    takeSeatBack(ws, r, m);
+    if (r.viewers.size) {
+      return kick(ws, FULL);
     }
     r.viewers.set(ws.id, ws);
     ws.room = m.room;
     ws.role = 'view';
     tx(ws, { t: 'joined', id: ws.id, host: !!r.host });
     tx(r.host, { t: 'viewer', id: ws.id });
+  }
+
+  function refuse(r, m) {
+    const viewer = r.viewers.get(m.id);
+    if (viewer) {
+      r.viewers.delete(m.id);
+      viewer.room = null;
+      kick(viewer, m.full === true ? FULL : "Your partner didn't let you in.");
+    }
+  }
+
+  async function sendIce(ws, r) {
+    if (ws.iceBusy || !r.host || !r.viewers.size) {
+      return;
+    }
+    ws.iceBusy = true;
+    const list = await getIceServers().catch(() => null);
+    ws.iceBusy = false;
+    if (list) {
+      tx(ws, { t: 'ice', list });
+    }
   }
 
   function relay(ws, r, m) {
@@ -79,15 +129,23 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
     tx(target, { t: 'signal', from: ws.id, data: m.data });
   }
 
-  function end(ws, r) {
-    const id = ws.room;
+  function hostLeft(r, ended) {
+    for (const v of r.viewers.values()) {
+      tx(v, { t: 'host-left', ended });
+    }
+  }
+
+  function release(id, r, ended) {
     r.host = null;
     r.key = null;
-    ws.room = null;
-    for (const v of r.viewers.values()) {
-      tx(v, { t: 'host-left', ended: true });
-    }
+    hostLeft(r, ended);
     cleanup(id);
+  }
+
+  function end(ws, r) {
+    const id = ws.room;
+    ws.room = null;
+    release(id, r, true);
   }
 
   function close(ws) {
@@ -107,9 +165,8 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
     }
     if (ws.role === 'host' && r.host === ws) {
       r.host = null;
-      for (const v of r.viewers.values()) {
-        tx(v, { t: 'host-left', ended: false });
-      }
+      r.returnTimer = setTimeout(() => release(id, r, false), hostReturnMs);
+      hostLeft(r, false);
     } else if (ws.role === 'view' && r.viewers.get(ws.id) === ws) {
       r.viewers.delete(ws.id);
       tx(r.host, { t: 'viewer-left', id: ws.id });
@@ -143,6 +200,9 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
     },
 
     message(ws, raw) {
+      if (ws.readyState !== 1) {
+        return;
+      }
       ws.missed = 0;
       if (typeof raw !== 'string' || raw.length > MAX_PAYLOAD) {
         return ws.close(1009, 'terlalu besar');
@@ -165,6 +225,9 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
         if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) {
           return tx(ws, { t: 'error', msg: 'Invalid room code.' });
         }
+        if (m.t === 'host' && !isKey(m.key)) {
+          return tx(ws, { t: 'error', msg: 'Invalid room key.' });
+        }
         return (m.t === 'host' ? host : join)(ws, getRoom(m.room), m);
       }
       const r = ws.room && rooms.get(ws.room);
@@ -173,6 +236,10 @@ function createRooms({ maxViewers = 12, drop = (ws) => ws.close(1000) } = {}) {
       }
       if (m.t === 'signal') {
         relay(ws, r, m);
+      } else if (m.t === 'ice') {
+        sendIce(ws, r);
+      } else if (m.t === 'kick' && ws.role === 'host' && r.host === ws) {
+        refuse(r, m);
       } else if (m.t === 'end' && ws.role === 'host' && r.host === ws) {
         end(ws, r);
       }
@@ -214,7 +281,7 @@ async function cloudflareTurn(env) {
           authorization: `Bearer ${env.CF_TURN_KEY_API_TOKEN}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ ttl: 86400 }),
+        body: JSON.stringify({ ttl: TURN_TTL_SECONDS }),
         signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       },
     );

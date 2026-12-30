@@ -5,6 +5,10 @@ const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 export const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
+const SECRET_RE = /^[a-z0-9]{16,64}$/;
+
+export const isSecret = (v) => typeof v === 'string' && SECRET_RE.test(v);
+
 const allFinite = (o, keys) => keys.every((k) => Number.isFinite(o[k]));
 
 export const isReceiverStats = (x) =>

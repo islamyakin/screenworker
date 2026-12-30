@@ -45,8 +45,8 @@ src/js/ui/, src/js/pixel/   tema, animasi, jejak kursor, menu, install, huruf da
 src/noise/           file RNNoise pihak ketiga (worklet, wasm, lisensi), jangan diedit atau diformat
 src/_headers         header keamanan untuk Static Assets Cloudflare (disalin ke dist/)
 src/sw.js, src/manifest.webmanifest, src/icon*  PWA (disalin apa adanya ke dist/, daftar di FILES build.js)
-tests/signaling.js   tes heartbeat server tanpa browser
-tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, session = keadaan ruang setelah refresh, float = kamera pasangan mengambang, devices = pilih mic/kamera/speaker, plan = daftar film + jeda + hitung mundur, fullchat = obrolan dan reaksi di layar penuh, pwa = service worker + install + offline)
+tests/signaling.js   tes heartbeat dan perebutan ruang di server tanpa browser
+tests/e2e-*.js       tes end-to-end pakai puppeteer-core + Chrome headless (room = beranda + Nobar + kualitas, duet = Duet Time + Duet Studio + Galeri, sound = volume dan film mengecil saat bicara, rejoin = refresh, keluar, dan browser mati lalu tersambung lagi, knock = persetujuan sebelum tersambung, session = keadaan ruang setelah refresh, float = kamera pasangan mengambang, devices = pilih mic/kamera/speaker, plan = daftar film + jeda + hitung mundur, fullchat = obrolan dan reaksi di layar penuh, pwa = service worker + install + offline)
 README.md            panduan pakai, deploy (VPS/Docker/Cloudflare), TURN, nginx
 Dockerfile
 ```
@@ -77,7 +77,7 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - URL `/` beranda, `/?d=kode#nobar`, `#time`, atau `#studio` di dalam ruang, `/?d=kode#home` beranda tapi tetap di ruang. `/#gallery` atau `/?d=kode#gallery` Galeri, bisa tanpa ruang (`PAGES`, halaman yang bukan tab ruang). Pindah tab, ke beranda, dan tombol back browser tidak memutus sambungan (`history.pushState` + `popstate`, fungsi `go` dan `route`). Ruang baru diputus hanya kalau kodenya berubah atau tombol Leave.
 - Link lama `/?r=kode` (dari versi berbagi ke banyak penonton) diarahkan ke `/?d=kode` dengan `replaceState`.
 - Tombol header menunjukkan "Room KODE". Di beranda dan Galeri tombol itu kembali ke ruang, di dalam ruang tombol itu (sama seperti tombol Invite) membuka modal undangan.
-- Workers tidak lagi memakai `run_worker_first`. Static Assets menyajikan `index.html` untuk `/` apa pun query-nya, header keamanan datang dari `_headers`, dan `worker.js` hanya mengurus `/ws`, `/config`, `/healthz`.
+- Workers tidak lagi memakai `run_worker_first`. Static Assets menyajikan `index.html` untuk `/` apa pun query-nya, header keamanan datang dari `_headers`, dan `worker.js` hanya mengurus `/ws` dan `/healthz`.
 
 ## Arsitektur
 
@@ -87,38 +87,48 @@ Di luar localhost wajib HTTPS, karena browser hanya mengizinkan `getDisplayMedia
 - DataChannel `st` dibuat pemegang ruang sebelum offer. Lewat situ yang berbagi mengirim `{hs}` (statistik pengirim) dan yang menonton mengirim `{rx}` (sampel penerima), tidak lewat server. Reaksi `{react}`, obrolan `{chat}`, dan tontonan Nobar `{watch}` juga lewat situ.
 - Siapa pun bisa berbagi layar. Status berbagi ikut di `me.share`. Kalau pasangan mulai berbagi saat kita masih berbagi, punya kita berhenti (`partnerState`), jadi yang tampil selalu satu layar.
 - Mic pasangan diputar `<audio id="sound">` dan audio layarnya `<audio id="filmSound">`, dipisah supaya volume mic pasangan bisa diatur sendiri. Semua elemen video `muted` (kecuali video lokal milik sendiri), jadi pindah tab tidak memengaruhi suara dan hanya `playSound` yang mengurus tombol Turn on sound (hanya muncul kalau `play()` ditolak dengan `NotAllowedError`).
-- Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, `/config` memakai TURN Cloudflare (`generate-ice-servers`, ttl 24 jam) dan mengabaikan env TURN lainnya. HP data seluler terbukti macet di "Connecting…" tanpa TURN.
-- STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Endpoint `/config` mengirim daftar `iceServers` ke klien.
+- Di Cloudflare, kalau secret `CF_TURN_KEY_ID` + `CF_TURN_KEY_API_TOKEN` ada, daftar ICE memakai TURN Cloudflare (`generate-ice-servers`, ttl 12 jam) dan mengabaikan env TURN lainnya. HP data seluler terbukti macet di "Connecting…" tanpa TURN.
+- STUN default `stun.l.google.com:19302`. TURN (coturn) diatur lewat env `TURN_URLS` + `TURN_SECRET` (kredensial HMAC sementara) atau `TURN_USER`/`TURN_PASS`. Halaman memintanya lewat WebSocket (`{t:'ice'}`, `freshIce`) sebelum membuat koneksi, dan server hanya menjawab kalau ruangnya sudah berisi dua orang. Dulu ada endpoint `/config` yang memberi kredensial TURN ke siapa pun. Tanpa akun, orang yang membuka dua koneksi sendiri tetap bisa memintanya, jadi ini mempersulit, bukan menutup. ttl tidak dibuat lebih pendek supaya panggilan panjang lewat relay tidak putus.
 - Halaman dikompres brotli/gzip sekali saat server start, plus ETag. Setelah minify sekitar 129 KB mentah, 41 KB gzip. Di Cloudflare, kompresi dan ETag diurus Static Assets.
 
 ### Siapa memegang ruang
 
 - Ruang signaling diberi awalan `d-`. Simetris, keduanya cukup membuka kode yang sama. Siapa pun yang datang duluan mencoba `host` dengan key acak per ruang di sessionStorage `dk:kode` (per tab). Kalau ditolak (`in use`), dia `join`. Dulu key ada di localStorage, jadi dua tab di satu browser punya key yang sama dan saling mengusir terus.
 - Pemegang ruang mengirim `end` saat Leave atau `pagehide`, jadi refresh atau keluar membuat pasangannya mengambil alih ruang, dan yang kembali masuk sebagai penonton.
-- Ruang hanya terkunci selama pemegangnya tersambung. Kalau pemegang hilang tanpa `end` (browser mati, sinyal putus), siapa pun boleh mengambil alih, dan pasangan yang videonya ikut putus langsung melakukannya (`host-left`, atau `retry` saat `state.hostGone`). Dulu ruang tetap terkunci untuk key lama, jadi keduanya menunggu sebagai penonton (dilaporkan pemilik).
-- Halaman menunggu `/config` paling lama 3 detik (`CONFIG_WAIT_MS`) sebelum masuk ruang. Di produksi 8 dari 40 permintaan `/config` pernah menggantung lebih dari 25 detik. Permintaan TURN Cloudflare dibatasi 1,2 detik, diulang sekali, lalu hasilnya disimpan 1 jam di memori Worker.
-- Penonton mengirim `{hello: key}` saat `joined`/`host-here`. Pemegang ruang hanya menelepon `hello` dengan key pasangan yang sama, atau siapa pun kalau koneksi belum hidup. Orang ketiga dapat `{full:true}`. Ini supaya pasangan yang WebSocket-nya putus (id baru, server belum tahu id lama sudah mati) tidak dikira orang ketiga.
-- Server meneruskan sinyal dari semua penonton di ruang, jadi pemegang ruang mengabaikan apa pun selain `hello` kalau `from` bukan `peerId`. `full` hanya berlaku untuk penonton. Tanpa ini orang ketiga yang tahu kode bisa menghentikan berbagi layar atau mengganti nama dan latar. Statistik `{rx}` dan `{hs}` dari pasangan dicek `isReceiverStats` dan `isSenderStats`.
+- Kalau pemegang hilang tanpa `end` (browser mati, sinyal putus), ruang disimpan 10 detik (`HOST_RETURN_MS`) hanya untuk key-nya, supaya orang lain yang tahu kode tidak bisa merebut ruang saat sinyalnya putus sebentar. Yang mencoba dengan key lain ditolak lalu menunggu sebagai penonton. Setelah 10 detik server mengirim `host-left` sekali lagi, dan siapa pun boleh mengambil alih, termasuk pasangan yang videonya ikut putus (`host-left`, atau `retry` saat `state.hostGone`). Kiriman kedua itu wajib ada. Dulu ruang terkunci terus untuk key lama, jadi keduanya menunggu sebagai penonton (dilaporkan pemilik).
+- Setelah `end` ruang langsung bebas dan key lama tetap boleh dipakai, karena refresh dan Leave lalu kembali harus langsung tersambung. Artinya kode ruang tetap satu-satunya rahasia, dan orang yang tahu kodenya bisa masuk duluan saat ruang bebas.
+- Key pemegang ruang (`dk:kode`) hanya dikirim ke server lewat `host`, wajib 16 sampai 64 huruf kecil atau angka. Dulu key itu ikut di `hello`, jadi pasangan menerima key yang bisa dipakai merebut ruang.
+- Halaman menunggu daftar ICE paling lama 3 detik (`ICE_WAIT_MS`), lalu tetap mencoba dengan STUN. Daftar yang lebih tua dari 1 jam diminta ulang saat koneksi dibuat lagi. Balasan `ice` diproses di luar antrean pesan, karena pesan di antrean justru menunggunya. Permintaan TURN Cloudflare dibatasi 1,2 detik, diulang sekali, lalu hasilnya disimpan 1 jam di memori Worker.
+- Orang baru harus disetujui dulu oleh kedua sisi (`room/knock.js`, dialog `#knock`, keputusan pemilik). Penonton mengirim `{hello:{nonce, name}}`, pemegang ruang membalas `{hello:{nonce, name, proof}}`, penonton membalas `{proof}`, lalu `{ready:true}` setelah setuju. Offer baru dibuat kalau pemegang ruang setuju dan `ready` sudah datang. Sebelum itu tidak ada SDP, ICE, atau status `me` yang terkirim. Kedua sisi bertanya karena orang asing bisa saja datang duluan dan jadi pemegang ruang.
+- Pasangan yang sudah disetujui dikenali lewat rahasia `pair:kode` di localStorage, dibuat pemegang ruang dan dikirim lewat DataChannel (`{pair}`), tidak lewat server. `proof` adalah HMAC rahasia itu atas peran dan kedua nonce, jadi refresh, sinyal putus, dan tab baru di browser yang sama tidak bertanya lagi. Menyetujui orang baru membuat rahasia baru, jadi yang lama harus mengetuk lagi.
+- Persetujuan menempel ke id soket (`state.trustedPeer`), jadi pemegang ruang yang berganti harus membuktikan diri lagi. Penolakan mengirim `{t:'kick', id}` supaya kursinya kosong. Escape dan Enter sengaja tidak menjawab dialog, supaya orang yang sedang mengetik obrolan tidak menyetujui tanpa sengaja.
+- Nama di dialog bisa dipalsukan. Tes lain memakai `tests/let-in.js` yang menekan Let in otomatis, alurnya sendiri dites `e2e-knock.js`.
+- Selain pesan perkenalan, pemegang ruang hanya memproses sinyal dari `peerId` dan penonton hanya dari `trustedPeer`. Tanpa ini orang lain yang tahu kode bisa menghentikan berbagi layar atau mengganti nama dan latar. Statistik `{rx}` dan `{hs}` dari pasangan dicek `isReceiverStats` dan `isSenderStats`.
+- Batas dua orang dijaga server, satu pemegang ruang dan satu kursi penonton. Yang ketiga mendapat `error` lalu koneksinya ditutup, dan pemegang ruang tidak menerima `viewer` untuknya. Dulu server menerima sampai 12 penonton dan hanya halaman yang menolak. `host` dan `join` membawa `member` (key `hk:kode`), jadi pasangan yang tersambung ulang mengganti soket lamanya walau server belum tahu soket itu mati. Tanpa ini dia terkunci sampai 45 detik.
+- Yang ditolak karena penuh mencoba lagi tiap 3 detik, paling banyak 16 kali (`retryFullRoom`). Ini dibutuhkan saat browser mati lalu dibuka dari browser baru. Setelah itu berhenti, supaya tab ketiga yang ditinggal terbuka tidak merebut kursi saat pasangan refresh.
+- Soket yang diganti menerima `This room is open in another tab.` dan tab itu berhenti. Tab hasil duplikat punya key yang sama, dan tanpa ini keduanya saling mengusir terus.
 - Kamera pemegang ruang selalu di kiri (`order`), jadi kedua layar menampilkan bingkai yang sama.
 - Status pasangan (`partner`) hanya dikosongkan saat pasangan benar-benar pergi (`partnerGone`), bukan saat koneksi dibuat ulang. Dulu `closePeer` ikut mengosongkannya, dan nama dari offer hilang karena `answer` membuat koneksi baru setelah pesan `me` diproses.
 
 ### Protokol signaling (JSON lewat WebSocket `/ws`)
 
 Klien ke server
-- `{t:'host', room, key}` jadi pemegang ruang. Kalau key beda dengan pemegang yang masih tersambung, ditolak
-- `{t:'join', room}` masuk sebagai penonton
+- `{t:'host', room, key, member}` jadi pemegang ruang. Kalau key beda dengan pemegang yang masih tersambung atau baru putus kurang dari 10 detik, ditolak. Kalau key sama, soket lama ditutup
+- `{t:'join', room, member}` masuk sebagai penonton, ditolak kalau kursinya terisi `member` lain
 - `{t:'signal', to, data}` diteruskan. Pemegang ruang mengisi `to` dengan id pasangan, penonton mengisi `to:'host'`
+- `{t:'kick', id, full}` pemegang ruang mengeluarkan penonton. `full:true` untuk yang datang saat videonya masih jalan, dia boleh mencoba lagi
+- `{t:'ice'}` minta daftar STUN/TURN, dibalas `ice {list}`
 - `{t:'end'}` pemegang ruang keluar dengan sengaja
 
 Server ke klien
 - `hosted {viewers:[id]}`, `joined {id, host}`, `viewer {id}`, `viewer-left {id}`, `host-here`
-- `host-left {ended}`. `ended:false` artinya putus tanpa `end`, dan video P2P yang masih jalan **tidak** diputus
+- `host-left {ended}`. `ended:false` artinya putus tanpa `end` (dikirim lagi saat 10 detiknya habis), dan video P2P yang masih jalan **tidak** diputus
 - `signal {from, data}`, `error {msg}`
 
 Isi `data` di signal
 - `{sdp, bg, me}` offer dari pemegang ruang, `{sdp, me}` answer
 - `{ice}` kandidat ICE, di-queue kalau remoteDescription belum ada
-- `{hello}`, `{full}`, `{again}` (minta koneksi dibuat ulang, saat `failed`, `disconnected` lebih dari 4 detik, atau decoder macet)
+- `{hello}`, `{proof}`, `{ready}` perkenalan, `{again}` (minta koneksi dibuat ulang, saat `failed`, `disconnected` lebih dari 4 detik, atau decoder macet)
 - `{me:{cam, mic, share, q, auto, name}}` status sendiri. `q` adalah tingkat kualitas yang mau diterima, `auto` apakah penerima memilih Auto (bawaan `true` kalau tidak ada), `name` nama panggilan (dipotong 28 karakter, dipasang lewat `textContent`)
 - `{bg}` latar Duet Studio. Pengaturan photobooth `{booth}` dan `{shutter}`, `{cue}`, dan `{plan}` lewat DataChannel
 
@@ -305,5 +315,6 @@ Heartbeat ada di `signaling.js` dan berlaku untuk kedua versi. Server mengirim `
 
 - Port server signaling ke Go (satu binary), Bun/Deno (kode hampir sama), atau Rails Action Cable. Frontend tidak perlu diubah. Versi Cloudflare Workers sudah ada di `worker.js`, logika bersamanya di `signaling.js`
 - Versi Workers bisa dipecah jadi satu Durable Object per ruang (taruh kode ruang di URL `/ws`) dan memakai Hibernation API supaya durasi DO tidak terus ditagih
+- HTTPS. `_headers` mengirim HSTS (berlaku setelah kunjungan HTTPS pertama) dan `X-Frame-Options: DENY`, `boot.js` memindahkan `http://` ke `https://`, dan `worker.js` menolak `/ws` lewat HTTP. Redirect di server tetap harus lewat Always Use HTTPS di dashboard Cloudflare, karena halaman disajikan Static Assets tanpa melewati Worker
 - Pasang coturn untuk produksi, karena sekitar 10–20% pengguna (symmetric NAT, CGNAT operator seluler, jaringan kampus/kantor) tidak bisa hole punching lewat STUN saja
 - Berbagi layar dari HP belum didukung kebanyakan browser mobile. Menonton dari HP sudah bisa

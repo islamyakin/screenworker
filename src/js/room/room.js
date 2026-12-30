@@ -1,6 +1,6 @@
 import { resumeMedia, showSelf, showUnmute, stopMedia, toggleMedia } from '../call/media.js';
 import { closePeer } from '../call/peer.js';
-import { claimRoom, closeSocket, configReady, connect, send } from '../call/signaling.js';
+import { claimRoom, closeSocket, connect, resetFullRetries, send } from '../call/signaling.js';
 import { ROOM_TABS } from '../config/tabs.js';
 import { $ } from '../core/dom.js';
 import { go } from '../core/router.js';
@@ -15,6 +15,7 @@ import { setScene } from '../studio/segmenter.js';
 import { paintTime } from '../time/duet-time.js';
 import { startAvatars } from '../time/virtual-camera.js';
 import { placeTiles } from './fullscreen.js';
+import { endMeeting } from './knock.js';
 import { resumeSession, saveSession } from './session.js';
 import { syncWakeLock } from './wake-lock.js';
 import { paintTitle, setState, setWaiting, waitPartner } from './status.js';
@@ -69,9 +70,10 @@ export function enterRoom(code) {
   state.roomCode = code;
   state.signalRoom = 'd-' + code;
   state.active = true;
+  resetFullRetries();
   syncWakeLock();
   state.role = null;
-  state.peerId = state.peerKey = null;
+  state.peerId = state.trustedPeer = null;
   state.mediaTouched = false;
   $('rcode').textContent = code;
   $('sceneOn').checked = state.sceneOn;
@@ -90,11 +92,7 @@ export function enterRoom(code) {
       setWaiting('Connecting to the room…');
     }
   }, SLOW_JOIN_MS);
-  configReady.then(() => {
-    if (state.roomCode === code) {
-      connect(claimRoom);
-    }
-  });
+  connect(claimRoom);
 }
 
 export function leaveRoom() {
@@ -105,6 +103,7 @@ export function leaveRoom() {
     $('invite').close();
   }
   state.active = false;
+  endMeeting();
   closeSocket();
   closePeer();
   if (state.screenStream) {
@@ -117,7 +116,7 @@ export function leaveRoom() {
   state.watch = { src: 'cinema', reel: 0, playing: true, yt: null };
   clearChat();
   stopMedia();
-  state.roomCode = state.signalRoom = state.role = state.peerId = state.peerKey = null;
+  state.roomCode = state.signalRoom = state.role = state.peerId = state.trustedPeer = null;
   state.partner = blankPartner();
   state.waitText = '';
   showUnmute(false);

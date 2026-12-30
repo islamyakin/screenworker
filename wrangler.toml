@@ -19,4 +19,3 @@ new_sqlite_classes = ["Signal"]
 
 [vars]
 CF_TURN_KEY_ID = "94ef966e8ed856c24b97d0d242a2d6d5"
-MAX_VIEWERS = "12"

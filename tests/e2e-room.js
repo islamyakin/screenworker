@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer-core');
+const puppeteer = require('./let-in.js');
 const URL = process.env.BASE_URL || 'http://localhost:8080/';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const launch = () =>
@@ -641,10 +641,12 @@ const screenAudioBytes = (pg) =>
   );
   const bgA = await a.evaluate(() => kino.state.background);
   await c.goto(URL);
-  await c.evaluate(
+  const intruder = await c.evaluate(
     (room) =>
       new Promise((done) => {
+        const replies = [];
         const s = new WebSocket(location.origin.replace('http', 'ws') + '/ws');
+        s.onmessage = (event) => replies.push(JSON.parse(event.data));
         s.onopen = () => {
           s.send(JSON.stringify({ t: 'join', room: 'd-' + room }));
           for (const data of [
@@ -655,12 +657,17 @@ const screenAudioBytes = (pg) =>
             s.send(JSON.stringify({ t: 'signal', to: 'host', data }));
           }
           setTimeout(() => {
-            s.close();
-            done();
+            done({ replies, closed: s.readyState === 3 });
           }, 1000);
         };
       }),
     code,
+  );
+  ok(
+    intruder.closed &&
+      intruder.replies.length === 1 &&
+      /two people/.test(intruder.replies[0].msg || ''),
+    'server menolak orang ketiga dan menutup koneksinya',
   );
   ok(
     (await a.evaluate(

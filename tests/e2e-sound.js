@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer-core');
+const puppeteer = require('./let-in.js');
 const URL = process.env.BASE_URL || 'http://localhost:8080/';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const launch = () =>

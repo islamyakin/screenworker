@@ -1,20 +1,19 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createRooms, iceServers } from './signaling.js';
 
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
 export default {
-  async fetch(req, env) {
-    const { pathname } = new URL(req.url);
+  fetch(req, env) {
+    const { pathname, protocol, hostname } = new URL(req.url);
     if (pathname === '/ws') {
+      if (protocol === 'http:' && !LOCAL_HOSTS.includes(hostname)) {
+        return new Response('https only', { status: 403 });
+      }
       if (req.headers.get('upgrade') !== 'websocket') {
         return new Response('butuh websocket', { status: 426 });
       }
       return env.SIGNAL.get(env.SIGNAL.idFromName('global')).fetch(req);
-    }
-    if (pathname === '/config') {
-      return Response.json(
-        { iceServers: await iceServers(env) },
-        { headers: { 'cache-control': 'no-store' } },
-      );
     }
     if (pathname === '/healthz') {
       return new Response('ok');
@@ -26,7 +25,7 @@ export default {
 export class Signal extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.rooms = createRooms({ maxViewers: Number(env.MAX_VIEWERS) || 12 });
+    this.rooms = createRooms({ getIceServers: () => iceServers(env) });
   }
 
   fetch() {

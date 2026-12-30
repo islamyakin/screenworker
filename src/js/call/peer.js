@@ -3,7 +3,7 @@ import { bindDataChannel } from './data-channel.js';
 import { playSound } from './media.js';
 import { myStatus } from './partner.js';
 import { sendTier } from './quality.js';
-import { iceServers, reclaimRoom, signalPartner } from './signaling.js';
+import { freshIce, iceServers, reclaimRoom, signalPartner } from './signaling.js';
 import {
   CAMERA_BPS,
   CAMERA_SHARING_BPS,
@@ -18,6 +18,7 @@ import {
 } from '../config/media.js';
 import { $ } from '../core/dom.js';
 import { blankPartner, state } from '../core/state.js';
+import { greetHost } from '../room/knock.js';
 import { setState, setWaiting, waitPartner } from '../room/status.js';
 
 export const isLive = (peer) => !!peer && peer.connectionState === 'connected';
@@ -86,8 +87,11 @@ export function retry() {
   } else if (state.role === 'view' && state.hostGone) {
     partnerGone();
     reclaimRoom();
-  } else if (state.role === 'view') {
+  } else if (state.role === 'view' && state.trustedPeer) {
     signalPartner({ again: true });
+  } else if (state.role === 'view') {
+    partnerGone();
+    greetHost();
   }
 }
 
@@ -192,6 +196,10 @@ export async function flushIce() {
 
 export async function call(peerId) {
   state.peerId = peerId;
+  await freshIce();
+  if (state.peerId !== peerId) {
+    return;
+  }
   const peer = createPeer();
   for (const kind of ['audio', 'video', 'video', 'audio']) {
     peer.addTransceiver(kind, { direction: 'sendrecv' });
@@ -205,6 +213,7 @@ export async function call(peerId) {
 }
 
 export async function answer(offer) {
+  await freshIce();
   const peer = createPeer();
   await setRemote(peer, offer.sdp);
   for (const transceiver of peer.getTransceivers()) {

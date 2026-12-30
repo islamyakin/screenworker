@@ -45,6 +45,7 @@ function sendFile(req, res, page) {
     vary: 'accept-encoding',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
+    'x-frame-options': 'DENY',
   };
   if (req.headers['if-none-match'] === page.etag) {
     res.writeHead(304, headers);
@@ -64,21 +65,13 @@ function sendFile(req, res, page) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
-function sendText(res, status, text, type = 'text/plain') {
-  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+function sendText(res, status, text) {
+  res.writeHead(status, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
   res.end(text);
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
   const pathname = req.url.split('?')[0];
-  if (pathname === '/config') {
-    return sendText(
-      res,
-      200,
-      JSON.stringify({ iceServers: await iceServers(process.env) }),
-      'application/json',
-    );
-  }
   if (pathname === '/healthz') {
     return sendText(res, 200, 'ok');
   }
@@ -95,8 +88,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 const rooms = createRooms({
-  maxViewers: Number(process.env.MAX_VIEWERS) || 12,
   drop: (ws) => ws.terminate(),
+  getIceServers: () => iceServers(process.env),
 });
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_PAYLOAD });
 

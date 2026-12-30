@@ -33,7 +33,8 @@ Untuk dipakai di luar localhost **wajib HTTPS**, karena browser cuma mengizinkan
 ## Cara kerjanya
 
 - Server cuma jadi "mak comblang" (signaling lewat WebSocket). Video **tidak lewat server**, tapi langsung dari satu orang ke pasangannya lewat WebRTC (peer-to-peer). Jadi server bisa VPS paling kecil.
-- Satu ruang untuk dua orang. Orang ketiga yang membuka link atau kode yang sama akan ditolak.
+- Satu ruang untuk dua orang. Orang ketiga yang membuka link atau kode yang sama akan ditolak server.
+- Saat pertama bertemu, kalian berdua ditanya dulu sebelum tersambung. Tekan Let in dan Connect hanya kalau itu memang pasanganmu, karena siapa pun yang punya kode bisa mengetuk dengan nama apa saja. Setelah itu Kino mengingat pasanganmu di browser itu, jadi refresh tidak bertanya lagi.
 - Link ruang bentuknya `/?d=kode`. Link lama `/?r=kode` masih jalan dan diarahkan ke ruang yang sama.
 - Bisa di-install sebagai aplikasi (PWA) di desktop, tablet, dan HP. Di Chrome/Edge pakai tombol Install app di beranda, di iPhone/iPad lewat Share lalu Add to Home Screen.
 - Semua halaman jadi satu file, sekitar 41 KB setelah minify + gzip. Font Inter Tight dan JetBrains Mono diambil dari Google Fonts dengan `display=swap`, jadi teks langsung tampil pakai font sistem dulu.
@@ -147,7 +148,7 @@ location / {
 
 ## Deploy ke Cloudflare Workers
 
-Alternatif tanpa VPS. HTTPS langsung beres, dan paket gratis Workers sudah cukup untuk pemakaian kecil. Halaman hasil `npm run build` (folder `dist/`, dibangun otomatis oleh wrangler) disajikan sebagai aset statis, sedangkan `/config` dan signaling `/ws` ditangani [worker.js](worker.js) lewat satu Durable Object. Video tetap peer-to-peer, tidak lewat Cloudflare.
+Alternatif tanpa VPS. HTTPS langsung beres, dan paket gratis Workers sudah cukup untuk pemakaian kecil. Halaman hasil `npm run build` (folder `dist/`, dibangun otomatis oleh wrangler) disajikan sebagai aset statis, sedangkan signaling `/ws` ditangani [worker.js](worker.js) lewat satu Durable Object. Video tetap peer-to-peer, tidak lewat Cloudflare.
 
 ```bash
 npm install
@@ -160,6 +161,8 @@ Bisa juga deploy otomatis dari GitHub. Buka worker-nya di dashboard Cloudflare, 
 
 Nama worker diatur di `name` pada [wrangler.toml](wrangler.toml), dan harus sama dengan nama worker di dashboard. Kalau beda, deploy akan membuat worker baru dengan URL lain.
 
+Nyalakan juga Always Use HTTPS dan Minimum TLS Version 1.2 di dashboard Cloudflare (SSL/TLS lalu Edge Certificates) untuk tiap domain. Tanpa itu halaman masih bisa dibuka lewat `http://`.
+
 TURN paling gampang pakai layanan TURN Cloudflare sendiri. Tanpa TURN, yang pakai data seluler biasanya macet di "Connecting…". Caranya
 1. Di dashboard Cloudflare, buka Realtime lalu TURN Server, dan buat TURN key. Catat key ID dan API token-nya (token cuma ditampilkan sekali)
 2. Isi key ID di `CF_TURN_KEY_ID` pada `[vars]` di `wrangler.toml` (bukan rahasia). API token-nya simpan sebagai secret
@@ -168,7 +171,7 @@ TURN paling gampang pakai layanan TURN Cloudflare sendiri. Tanpa TURN, yang paka
 npx wrangler secret put CF_TURN_KEY_API_TOKEN
 ```
 
-Setelah itu `/config` otomatis membuat kredensial TURN yang berlaku 24 jam. Kalau secret belum diisi atau API-nya gagal, `/config` kembali ke STUN saja. Gratis 1.000 GB per bulan, lalu $0,05 per GB. Yang dihitung hanya sambungan yang memang lewat relay, sekitar 540 MB per jam di preset Normal.
+Setelah itu server otomatis membuat kredensial TURN yang berlaku 12 jam, hanya untuk ruang yang sudah berisi dua orang. Kalau secret belum diisi atau API-nya gagal, yang dipakai STUN saja. Gratis 1.000 GB per bulan, lalu $0,05 per GB. Yang dihitung hanya sambungan yang memang lewat relay, sekitar 540 MB per jam di preset Normal.
 
 Env lainnya diatur di `[vars]` pada `wrangler.toml` (`STUN_URLS`, `TURN_URLS`, `TURN_USER`). Yang rahasia jangan ditulis di file, simpan sebagai secret
 

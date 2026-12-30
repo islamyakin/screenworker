@@ -3,22 +3,17 @@ import { partnerState } from '../call/partner.js';
 import { answer, applyParams, call, flushIce, isLive, partnerGone } from '../call/peer.js';
 import {
   closeSocket,
-  hostKey,
+  joinRoom,
   reclaimRoom,
-  send,
-  signal,
-  signalPartner,
+  resetFullRetries,
+  retryFullRoom,
 } from '../call/signaling.js';
 import { state } from '../core/state.js';
 import { store } from '../core/storage.js';
 import { has, isBackground } from '../core/validate.js';
 import { applyBackground } from '../studio/background.js';
+import { endMeeting, greetHost, onMeetingSignal, onViewerLeft } from './knock.js';
 import { setWaiting, waitPartner } from './status.js';
-
-const greetHost = () => {
-  state.hostGone = false;
-  signalPartner({ hello: hostKey() });
-};
 
 const waitUnlessLive = () => {
   if (!isLive(state.pc)) {
@@ -26,25 +21,19 @@ const waitUnlessLive = () => {
   }
 };
 
-function onHello(from, key) {
-  if (state.role !== 'host') {
-    return;
-  }
-  const live = isLive(state.pc);
-  if (state.peerKey && key !== state.peerKey && live) {
-    signal(from, { full: true });
-    return;
-  }
-  state.peerKey = key;
-  if (from !== state.peerId || !live) {
-    return call(from);
+function onRoomFull() {
+  retryFullRoom();
+  if (!isLive(state.pc)) {
+    setWaiting('This room already has two people.');
   }
 }
 
-function onRoomFull() {
+function stopHere(text) {
   state.active = false;
+  endMeeting();
   closeSocket();
-  setWaiting('This room already has two people.');
+  partnerGone();
+  setWaiting(text);
 }
 
 async function onDescription(data) {
@@ -70,13 +59,8 @@ async function onIceCandidate(candidate) {
 
 async function onSignal({ from, data }) {
   const signalData = data || {};
-  if (signalData.full && state.role === 'view') {
-    return onRoomFull();
-  }
-  if (signalData.hello) {
-    return onHello(from, signalData.hello);
-  }
-  if (state.role === 'host' && from !== state.peerId) {
+  await onMeetingSignal(from, signalData);
+  if (from !== (state.role === 'host' ? state.peerId : state.trustedPeer)) {
     return;
   }
   if (signalData.bg && isBackground(signalData.bg)) {
@@ -100,17 +84,23 @@ async function onSignal({ from, data }) {
 const handlers = {
   error({ msg }) {
     if (state.role === null && /in use/.test(msg)) {
-      send({ t: 'join', room: state.signalRoom, beat: true });
+      joinRoom();
+    } else if (/two people/.test(msg)) {
+      onRoomFull();
+    } else if (/another tab|let you in/.test(msg)) {
+      stopHere(msg);
     } else {
       setWaiting(msg);
     }
   },
   hosted() {
     state.role = 'host';
+    resetFullRetries();
     waitUnlessLive();
   },
   joined({ host }) {
     state.role = 'view';
+    resetFullRetries();
     if (host) {
       greetHost();
     } else {
@@ -119,6 +109,7 @@ const handlers = {
   },
   'host-here': greetHost,
   'viewer-left'({ id }) {
+    onViewerLeft(id);
     if (id === state.peerId) {
       state.peerId = null;
       partnerGone();

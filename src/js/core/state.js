@@ -29,7 +29,7 @@ export const state = {
   active: false,
   pc: null,
   peerId: null,
-  peerKey: null,
+  trustedPeer: null,
   iceQueue: [],
   dc: null,
   myMic: null,
