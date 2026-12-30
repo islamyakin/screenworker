@@ -75,7 +75,7 @@ const intrude = (page, code, messages) =>
           }
         };
         socket.onopen = () => socket.send(JSON.stringify({ t: 'join', room: 'd-' + room }));
-        setTimeout(finish, 2500);
+        setTimeout(finish, 6000);
       }),
     code,
     messages,
@@ -166,9 +166,9 @@ const cases = {
       ),
       'sinyal sebelum disetujui diabaikan',
     );
+    await holds(host, () => !document.getElementById('knock').open);
     const declined = intrude(outside, code, [{ hello }, { proof: '' }]);
-    await sleep(700);
-    ok(await isAsking(host), 'tuan rumah ditanya lagi');
+    ok(await asks(host, 'Nadia wants to join'), 'tuan rumah ditanya lagi');
     await host.click('#knockNo');
     ok(
       (await declined).some((m) => /let you in/.test(m.msg || '')),
