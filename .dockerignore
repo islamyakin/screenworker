@@ -1,2 +1,7 @@
 node_modules
 *.zip
+.git
+.env*
+.dev.vars*
+.wrangler
+dist

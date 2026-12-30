@@ -4,11 +4,13 @@ export function segmenterWorkerMain() {
     const message = event.data;
     if (message.init) {
       try {
-        const { FilesetResolver, ImageSegmenter } = await import(message.mp + '/vision_bundle.mjs');
-        const files = await FilesetResolver.forVisionTasks(message.mp + '/wasm', true);
+        const { FilesetResolver, ImageSegmenter } = await import(
+          message.files + '/vision_bundle.mjs'
+        );
+        const files = await FilesetResolver.forVisionTasks(message.files, true);
         const make = (delegate) =>
           ImageSegmenter.createFromOptions(files, {
-            baseOptions: { modelAssetPath: message.model, delegate },
+            baseOptions: { modelAssetPath: message.files + '/selfie_segmenter.tflite', delegate },
             canvas: new OffscreenCanvas(1, 1),
             runningMode: 'IMAGE',
             outputConfidenceMasks: true,

@@ -1,5 +1,5 @@
 const assert = require('node:assert');
-const { createRooms } = require('../signaling.js');
+const { createRooms, isOwnPage } = require('../signaling.js');
 
 const dropped = [];
 const kicked = [];
@@ -155,10 +155,29 @@ async function turnOnlyForTwo() {
   console.log('OK    kredensial TURN hanya untuk ruang yang sudah berisi dua orang');
 }
 
+function limits() {
+  assert(isOwnPage(undefined, 'kino.test') && isOwnPage('https://kino.test', 'kino.test'));
+  assert(!isOwnPage('https://evil.test', 'kino.test') && !isOwnPage('null', 'kino.test'));
+
+  const noisy = connect('noisy');
+  for (let i = 0; i < 401; i++) {
+    rooms.message(noisy, '{"t":"pong"}');
+  }
+  assert.strictEqual(noisy.readyState, 2);
+
+  assert(!rooms.isCrowded('1.2.3.4'));
+  for (let i = 0; i < 60; i++) {
+    rooms.open({ readyState: 1, send() {} }, '1.2.3.4');
+  }
+  assert(rooms.isCrowded('1.2.3.4') && !rooms.isCrowded('5.6.7.8') && !rooms.isCrowded(''));
+  console.log('OK    situs lain, pesan bertubi-tubi, dan koneksi berlebihan ditolak');
+}
+
 heartbeat()
   .then(turnOnlyForTwo)
   .then(hostTakeover)
   .then(twoPeople)
+  .then(limits)
   .then(
     () => process.exit(0),
     (error) => {

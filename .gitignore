@@ -3,3 +3,5 @@ node_modules
 tests/out-*.png
 .wrangler
 dist
+.env*
+.dev.vars*

@@ -4,16 +4,18 @@ const http = require('http');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { MAX_PAYLOAD, createRooms, iceServers } = require('./signaling');
+const { MAX_PAYLOAD, createRooms, iceServers, isOwnPage } = require('./signaling');
 const fs = require('fs');
 const path = require('path');
-const { build, SRC, FILES } = require('./build');
+const { build, FILES } = require('./build');
 
 const PORT = Number(process.env.PORT) || 8080;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.tflite': 'application/octet-stream',
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -21,18 +23,20 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 let indexPage = null;
+const SLOW_COMPRESS_BYTES = 1e6;
 const files = new Map();
 
 function prepare(data, type) {
   const raw = Buffer.from(data);
   const text = !type.startsWith('image/png');
+  const quality = raw.length > SLOW_COMPRESS_BYTES ? 5 : 11;
   return {
     type,
     raw,
     br:
       text &&
-      zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }),
-    gzip: text && zlib.gzipSync(raw, { level: 9 }),
+      zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality } }),
+    gzip: text && zlib.gzipSync(raw, { level: 6 }),
     etag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"',
   };
 }
@@ -91,7 +95,12 @@ const rooms = createRooms({
   drop: (ws) => ws.terminate(),
   getIceServers: () => iceServers(process.env),
 });
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_PAYLOAD });
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  maxPayload: MAX_PAYLOAD,
+  verifyClient: ({ origin, req }) => isOwnPage(origin, req.headers.host),
+});
 
 wss.on('connection', (ws) => {
   rooms.open(ws);
@@ -102,8 +111,8 @@ wss.on('connection', (ws) => {
 
 build().then((html) => {
   indexPage = prepare(html, TYPES['.html']);
-  for (const f of FILES) {
-    files.set('/' + f, prepare(fs.readFileSync(path.join(SRC, f)), TYPES[path.extname(f)]));
+  for (const [file, from] of FILES) {
+    files.set('/' + file, prepare(fs.readFileSync(from), TYPES[path.extname(file)]));
   }
   server.listen(PORT, () => console.log(`Kino jalan di http://localhost:${PORT}`));
 });

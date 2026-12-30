@@ -4,9 +4,6 @@ import { store } from '../core/storage.js';
 import { startBooth } from './booth.js';
 import { segmenterWorkerMain } from './segmenter-worker.js';
 
-const MEDIAPIPE_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
-const SEGMENTER_MODEL =
-  'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite';
 let segmenterReady = null;
 let segmenter = null;
 let segmenterBusy = false;
@@ -50,7 +47,7 @@ function loadSegmenter() {
             }
           : nb;
     };
-    w.postMessage({ init: true, mp: MEDIAPIPE_CDN, model: SEGMENTER_MODEL });
+    w.postMessage({ init: true, files: location.origin + '/scene' });
   });
   segmenterReady.catch(() => {
     if (segmenter) {

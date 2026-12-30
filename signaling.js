@@ -6,11 +6,20 @@ const HOST_RETURN_MS = 10000;
 const MAX_PAYLOAD = 256 * 1024;
 const BEAT_MS = 15000;
 const MAX_MISSED_BEATS = 2;
+const MAX_MESSAGES_PER_BEAT = 400;
+const MAX_SOCKETS_PER_ADDRESS = 60;
 const TURN_TIMEOUT_MS = 1200;
 const TURN_CACHE_MS = 3600e3;
 const TURN_TTL_SECONDS = 12 * 3600;
 
 const isKey = (key) => typeof key === 'string' && KEY_RE.test(key);
+const isOwnPage = (origin, host) => {
+  try {
+    return !origin || new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+};
 const newId = () =>
   [...crypto.getRandomValues(new Uint8Array(6))]
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -184,6 +193,7 @@ function createRooms({
         continue;
       }
       ws.missed++;
+      ws.messages = 0;
       tx(ws, { t: 'ping' });
     }
   }
@@ -192,9 +202,16 @@ function createRooms({
     beat,
     close,
 
-    open(ws) {
+    isCrowded(address) {
+      const same = [...sockets].filter((ws) => address && ws.address === address);
+      return same.length >= MAX_SOCKETS_PER_ADDRESS;
+    },
+
+    open(ws, address) {
       ws.id = newId();
+      ws.address = address;
       ws.missed = 0;
+      ws.messages = 0;
       sockets.add(ws);
       beatTimer = beatTimer || setInterval(beat, BEAT_MS);
     },
@@ -206,6 +223,9 @@ function createRooms({
       ws.missed = 0;
       if (typeof raw !== 'string' || raw.length > MAX_PAYLOAD) {
         return ws.close(1009, 'terlalu besar');
+      }
+      if (++ws.messages > MAX_MESSAGES_PER_BEAT) {
+        return ws.close(1008, 'terlalu sering');
       }
       let m;
       try {
@@ -311,4 +331,4 @@ async function coturnCredential(secret, ttl = 6 * 3600) {
   return { username, credential: btoa(String.fromCharCode(...sig)) };
 }
 
-module.exports = { ROOM_RE, MAX_PAYLOAD, createRooms, iceServers };
+module.exports = { MAX_PAYLOAD, createRooms, iceServers, isOwnPage };
